@@ -387,6 +387,21 @@ export class RiggedCharacter implements CharVisual {
     j.footL.rotation.z = -j.thighL.rotation.z;
     j.footR.rotation.z = -j.thighR.rotation.z;
 
+    // Os dedos estendem antes do contato e fecham no embalo da corrida.
+    const grip = blocking
+      ? 0.075
+      : swinging || this.action === 'serveHit'
+        ? -0.035
+        : this.action === 'set'
+          ? -0.165
+          : cheering
+            ? -1.13
+            : this.action === 'bump' || loco.mode === 'run'
+              ? -0.78
+              : -0.34;
+    j.fingersL.rotation.x += (grip - j.fingersL.rotation.x) * l;
+    j.fingersR.rotation.x += (grip - j.fingersR.rotation.x) * l;
+
     // Movimento secundário do cabelo: pêndulo amortecido reagindo à locomoção e ao pulo.
     if (dt > 0) {
       const verticalVel = (this.jumpY - this.prevJumpY) / dt;
@@ -411,6 +426,11 @@ export class RiggedCharacter implements CharVisual {
       const tail = this.rig.joints.hairTail;
       tail.rotation.x = this.hairAngleX;
       tail.rotation.z = this.hairAngleZ;
+      // A mecha distal acompanha a raiz com atraso, inclusive ao frear ou pousar.
+      const tip = j.hairTip.rotation;
+      const follow = 1 - Math.exp(-12 * dt);
+      tip.x += (0.44 * this.hairAngleX - 0.042 * this.hairVelX - tip.x) * follow;
+      tip.z += (0.44 * this.hairAngleZ - 0.042 * this.hairVelZ - tip.z) * follow;
     }
   }
 

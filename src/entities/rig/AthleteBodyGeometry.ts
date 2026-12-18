@@ -162,14 +162,15 @@ function arms({ skin, jersey, shoes }: Surfaces, side: 'R' | 'L'): void {
     ],
     8,
   );
+  const fingers = `fingers${side}` as const;
   const lengths = [0.058, 0.072, 0.078, 0.072];
   for (const [index, length] of lengths.entries()) {
     const spread = (index - 1.5) * sign;
     skin.loft(
       hand,
       [
-        [-0.1 - length, 0.0064, 0.007, 0.022, 0xf1dbcb],
-        [-0.123, 0.009, 0.011, 0.014],
+        [-0.1 - length, 0.0064, 0.007, 0.022, 0xf1dbcb, fingers],
+        [-0.123, 0.009, 0.011, 0.014, WHITE, [hand, fingers, 0.92]],
         [-0.084, 0.011, 0.014, 0.007],
       ],
       5,

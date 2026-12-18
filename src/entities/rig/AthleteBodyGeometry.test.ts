@@ -74,7 +74,7 @@ describe('buildAthleteBodyParts', () => {
           blended++;
         }
         expect(skinIndex.getX(i)).toBeGreaterThanOrEqual(0);
-        expect(skinIndex.getX(i)).toBeLessThan(20);
+        expect(skinIndex.getX(i)).toBeLessThan(rig.skeleton.bones.length);
       }
     }
     expect(blended).toBeGreaterThan(100);

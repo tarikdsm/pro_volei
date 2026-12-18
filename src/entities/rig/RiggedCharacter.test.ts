@@ -272,16 +272,37 @@ describe('RiggedCharacter', () => {
     expect(Math.abs(head.rotation.y)).toBeLessThan(0.08);
   });
 
+  it('abre as mãos no bloqueio, flexiona no levantamento e fecha na comemoração', () => {
+    const char = new RiggedCharacter(LOOK, { decalTexture: null });
+    for (const action of ['celebrate', 'set', 'block', 'spikeWindup'] as const) {
+      char.setAction(action);
+      for (let i = 0; i < 12; i++) char.update(1 / 60);
+      for (const name of ['fingersL', 'fingersR']) {
+        const finger = char.root.getObjectByName(name)!;
+        const bend = finger.rotation.x;
+        if (action === 'celebrate') expect(bend).toBeLessThan(-0.9);
+        else if (action === 'set') expect(bend).toBeLessThan(-0.11);
+        else expect(Math.abs(bend)).toBeLessThan(0.1);
+        char.update(0);
+        expect(finger.rotation.x).toBe(bend);
+      }
+    }
+  });
+
   it('o cabelo balança ao correr e volta ao repouso, sempre dentro do clamp', () => {
     const char = new RiggedCharacter({ ...LOOK, hairstyle: 'ponytail' }, { decalTexture: null });
     const tail = char.root.getObjectByName('hairTail')!;
     char.setPlanarMotion(4, 0, false); // corrida à frente
     for (let i = 0; i < 60; i += 1) char.update(1 / 60);
+    const tip = char.root.getObjectByName('hairTip')!;
+    expect(tip.rotation.x).toBeGreaterThan(0.05);
+    expect(tip.rotation.x).toBeLessThan(tail.rotation.x);
     const moving = tail.rotation.x;
     expect(Math.abs(moving)).toBeGreaterThan(0.05);
     expect(Math.abs(moving)).toBeLessThanOrEqual(0.7);
     char.setPlanarMotion(0, 0, false);
     for (let i = 0; i < 240; i += 1) char.update(1 / 60);
     expect(Math.abs(tail.rotation.x)).toBeLessThan(0.05);
+    expect(Math.abs(tip.rotation.x)).toBeLessThan(0.01);
   });
 });

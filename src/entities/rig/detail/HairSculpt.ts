@@ -9,6 +9,7 @@ const WHITE = 0xfffaf1;
 const { smoothstep } = MathUtils;
 const tau = Math.PI * 2;
 const deg = Math.PI / 180;
+const taper: Anchor = ['hairTail', 'hairTip', 0.48];
 const tie: Anchor = ['head', 'hairTail', 0.52];
 
 /** Linha do cabelo, costeletas e volume da raiz de acordo com o penteado. */
@@ -267,7 +268,7 @@ function tail(locks: Locks, gear: ProfileMesh, number: number, long: boolean): v
         front,
         r * (i === 0 ? w : 0.36),
         (d ?? r) * (i === 0 ? 1 : 0.32),
-        anchor,
+        y < -185 ? 'hairTip' : y < -65 ? taper : anchor,
       ];
     });
     locks.sweep(
@@ -296,15 +297,15 @@ function braid(locks: Locks, gear: ProfileMesh, number: number): void {
           -103 - 83 * Math.sin(Math.min(1, t * 2) * 1.47) + Math.sin(a) * shift,
           i === n ? 2 : shift * 0.96,
           shift * 0.95,
-          t < 0.04 ? 'head' : t < 0.16 ? tie : 'hairTail',
+          t < 0.04 ? 'head' : t < 0.16 ? tie : t < 0.42 ? 'hairTail' : t < 0.65 ? taper : 'hairTip',
         ]);
       }
       locks.sweep(plait, locks.tier === 2 ? 6 : 4, [0, 0, 1], 0.94 + 0.09 * k);
     }
     if (locks.tier === 2) {
       gear.oval(
-        'hairTail',
-        [(sign * 66 + 3) * 0.001, -0.297, -0.094],
+        'hairTip',
+        [(sign * 66 + 3) * 0.001, -0.157, -0.014],
         [0.017, 0.012, 0.018],
         GOLD,
         6,

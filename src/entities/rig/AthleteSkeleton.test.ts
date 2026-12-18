@@ -3,9 +3,9 @@ import * as THREE from 'three';
 import { buildAthleteSkeleton } from './AthleteSkeleton';
 
 describe('buildAthleteSkeleton', () => {
-  it('monta 20 ossos com hierarquia e índices consistentes', () => {
+  it('monta 23 ossos com hierarquia e índices consistentes', () => {
     const rig = buildAthleteSkeleton();
-    expect(rig.skeleton.bones).toHaveLength(20);
+    expect(rig.skeleton.bones).toHaveLength(23);
     expect(rig.joints.hips).toBe(rig.rootBone);
     expect(rig.joints.shinL.parent).toBe(rig.joints.thighL);
     expect(rig.joints.forearmR.parent).toBe(rig.joints.upperArmR);
@@ -16,9 +16,12 @@ describe('buildAthleteSkeleton', () => {
     }
   });
 
-  it('hairTail é o último osso e filho de head', () => {
+  it('preserva a raiz do cabelo e articula pontas e dedos nos respectivos pais', () => {
     const rig = buildAthleteSkeleton();
     expect(rig.boneIndex.hairTail).toBe(19);
+    expect(rig.joints.hairTip.parent).toBe(rig.joints.hairTail);
+    expect(rig.joints.fingersR.parent).toBe(rig.joints.handR);
+    expect(rig.joints.fingersL.parent).toBe(rig.joints.handL);
     expect(rig.joints.hairTail.parent).toBe(rig.joints.head);
   });
 
