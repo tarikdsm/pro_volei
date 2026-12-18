@@ -24,10 +24,16 @@ export class ReplayViewer {
     private readonly ball: Object3D,
     private readonly render: (camera: PerspectiveCamera) => void,
     private readonly refresh: () => void,
+    private readonly onReview: (open: boolean) => void,
+    private readonly hit: (side: number, speed: number) => void,
   ) {}
 
   get available(): boolean {
     return this.tape.duration > 0.2;
+  }
+
+  get visible(): boolean {
+    return Boolean(this.panel?.isConnected);
   }
 
   open(parent: HTMLElement, close: () => void): void {
@@ -49,6 +55,7 @@ export class ReplayViewer {
         </div>
       </div>`;
     parent.replaceChildren(this.panel);
+    this.onReview(true);
     this.position = Math.max(0, (strike ?? 0) - 1.45);
     this.speed = 0;
     this.view = strike === undefined ? 0 : 2;
@@ -62,6 +69,7 @@ export class ReplayViewer {
     });
     this.panel.querySelector('#replay-hit')?.addEventListener('click', () => {
       this.position = strike ?? 0;
+      this.hit(this.tape.strikeSide, speeds[this.speed]);
       this.playing = false;
       this.dirty = true;
     });
@@ -97,6 +105,7 @@ export class ReplayViewer {
     if (!this.panel) return;
     this.panel.remove();
     this.panel = undefined;
+    this.onReview(false);
     this.refresh();
   }
 
@@ -109,7 +118,12 @@ export class ReplayViewer {
     if (!this.playing && !this.dirty) return true;
     this.dirty = false;
     if (this.playing) {
+      const before = this.position;
       this.position = Math.min(this.tape.duration, this.position + dt * speeds[this.speed]);
+      const strike = this.tape.strike;
+      if (strike !== undefined && before < strike && this.position >= strike) {
+        this.hit(this.tape.strikeSide, speeds[this.speed]);
+      }
       if (this.position >= this.tape.duration) this.playing = false;
     }
     const label = this.playing

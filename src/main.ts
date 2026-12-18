@@ -390,6 +390,7 @@ const match = new Match(
       // fim da partida: trava o estado em 'ended' para o Escape não abrir a pausa
       // sobre a tela de vitória (sobrescreveria o innerHTML e travaria a UI).
       appState = nextAppState(appState, 'matchEnded');
+      audio.setScene('menu');
       activatePwaUpdateIfSafe();
       updateTouchOrientationPresentation();
       hud.show(false);
@@ -465,6 +466,12 @@ const replay = new ReplayViewer(
   matchBall.mesh,
   (camera) => renderer.render(scene, camera),
   markCameraLayoutDirty,
+  (open) => {
+    audio.setScene(open ? 'replay' : appState === 'ended' ? 'menu' : 'rally');
+    if (!open && appState === 'paused') audio.suspend();
+    else if (!recovery.blocked) audio.resume();
+  },
+  (side, speed) => audio.replayImpact(side, speed),
 );
 menu.replay = replay;
 applyTeamShadowQuality = (enabled) => {
@@ -482,7 +489,7 @@ recovery.bindRenderer(renderer.domElement, {
     match.snapPresentation();
     lastPresentationNow = performance.now();
     replay.invalidate();
-    if (appState === 'playing' && !portraitBlocked) audio.resume();
+    if (document.visibilityState === 'visible' && canListen()) audio.resume();
   },
   resetRenderer: () => {
     renderer.resetState();
@@ -646,7 +653,8 @@ menu.onTitle = () => {
   activeCupMatch = null;
   lastVictory = null;
   lastCupResult = null;
-  audio.suspend();
+  audio.setScene('menu');
+  audio.resume();
   hud.show(false);
   touch?.show(false);
   updateTouchOrientationPresentation();
@@ -786,11 +794,19 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && !e.repeat) togglePause();
 });
 
-// o browser costuma suspender o AudioContext quando a aba vai para background (troca de app
-// no celular, bloqueio de tela); ao voltar durante o jogo, retomamos para não ficar mudo.
+function canListen(): boolean {
+  return (
+    replay.visible ||
+    appState === 'title' ||
+    appState === 'ended' ||
+    (appState === 'playing' && !portraitBlocked)
+  );
+}
+
+// O tema também deve parar na troca de aplicativo, inclusive no menu e no replay.
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && appState === 'playing' && !recovery.blocked)
-    audio.resume();
+  if (document.visibilityState !== 'visible') audio.suspend();
+  else if (!recovery.blocked && canListen()) audio.resume();
 });
 
 // ---------- resize ----------
@@ -893,6 +909,17 @@ function frame(now: number): void {
   crowd.update(simulatedDt);
   referee.update(simulatedDt);
   effects.update(simulatedDt);
+  if (active) {
+    audio.setScene(
+      match.state === 'rally'
+        ? slowMotionClock.scale < 0.5
+          ? 'focus'
+          : 'rally'
+        : match.state === 'servePrep'
+          ? 'serve'
+          : 'point',
+    );
+  }
   audio.update(visualDt, slowMotionClock.scale);
   floorAudio.update(match.home.athletes, simulatedDt, match.state === 'rally');
   hud.update(visualDt);

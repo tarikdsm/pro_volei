@@ -54,3 +54,46 @@ test('render de áudio estéreo tem ataque, cauda, panorama e silêncio no canal
   console.info('AUDIO_MIX', JSON.stringify(results));
   await expectNoBrowserProblems(problems, info);
 });
+
+test('a trilha respeita a troca de aba e a pausa manual', async ({ page }, info) => {
+  const problems = collectBrowserProblems(page);
+  await page.addInitScript(() => {
+    const Base = window.AudioContext;
+    window.AudioContext = class extends Base {
+      constructor(options?: AudioContextOptions) {
+        super(options);
+        Object.defineProperty(window, 'audioState', { get: () => this.state });
+      }
+    };
+  });
+  const state = () =>
+    page.evaluate(() => (window as typeof window & { audioState?: string }).audioState);
+  const visibility = (value: DocumentVisibilityState) =>
+    page.evaluate((visible) => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: visible });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, value);
+  await page.goto('/?debug=1&tier=0&seed=1');
+  await expect(page.locator('#btn-start')).toBeVisible();
+  expect(await state()).toBeUndefined();
+  const track = page.waitForResponse((res) => res.url().endsWith('/assets/virada.mp3'));
+  await page.locator('#btn-start').click();
+  expect((await track).ok()).toBe(true);
+  await expect.poll(state).toBe('running');
+  await visibility('hidden');
+  await expect.poll(state).toBe('suspended');
+  await visibility('visible');
+  await expect.poll(state).toBe('running');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#btn-resume')).toBeVisible();
+  await expect.poll(state).toBe('suspended');
+  await visibility('hidden');
+  await visibility('visible');
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
+  expect(await state()).toBe('suspended');
+  await page.locator('#btn-resume').click();
+  await expect.poll(state).toBe('running');
+  await expectNoBrowserProblems(problems, info);
+});

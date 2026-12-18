@@ -22,5 +22,13 @@
     "fallback": "Arial Narrow, system-ui, sans-serif",
     "maxBytes": 24576,
     "sha256": "b58672f4b405724353d140e19cfead74fefc9004271e846d4884cd9b76f36dbf"
+  },
+  {
+    "file": "virada.mp3",
+    "source": "Virada. Partitura e síntese originais em assets-src/virada.mjs. MP3 estéreo de 32 s, 44,1 kHz e 128 kbps. Gerado com Node 24.19.0 e FFmpeg 6.1.1.",
+    "rights": "Composição e gravação do projeto Pró Volei, sem samples externos",
+    "fallback": "O mixer continua com os efeitos, torcida e vinhetas procedurais se a faixa não carregar.",
+    "maxBytes": 524288,
+    "sha256": "312b7a8c51e7dd339f769449cb9412e58dae287f75a2ebd0a65e946811b48bdb"
   }
 ]

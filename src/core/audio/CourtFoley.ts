@@ -1,7 +1,7 @@
 import { Xoshiro128StarStar } from '../random';
 
 export type CourtSound =
-  'spike' | 'serve' | 'pass' | 'set' | 'block' | 'floor' | 'shoe' | 'air' | 'clap';
+  'spike' | 'serve' | 'pass' | 'set' | 'block' | 'floor' | 'step' | 'shoe' | 'air' | 'clap';
 
 // Frequências iniciais em Hz. Os modos desaceleram durante o relaxamento da bola.
 // A primeira reflexão do piso e o ruído de palma ficam separados da ressonância.
@@ -12,6 +12,7 @@ const CONTACTS = {
   set: [240, 508, 1130, 0.12, 0.105],
   block: [118, 280, 656, 0.63, 0.26],
   floor: [123, 213, 530, 0.34, 0.3],
+  step: [83, 205, 357, 0.49, 0.145],
   clap: [698, 1240, 2050, 0.76, 0.106],
 } as const;
 
@@ -19,7 +20,7 @@ const TAU = Math.PI * 2;
 export function synthesizeCourtSound(kind: CourtSound, rate: number): Float32Array {
   const movement = kind === 'shoe' || kind === 'air';
   const [f1, f2, f3, snap, duration] = movement
-    ? [0, 0, 0, 0, kind === 'shoe' ? 0.19 : 0.48]
+    ? [0, 0, 0, 0, kind === 'shoe' ? 0.11 : 0.48]
     : CONTACTS[kind];
   const data = new Float32Array(Math.max(1, Math.ceil(rate * duration)));
   const rng = new Xoshiro128StarStar(0xa3bb + Math.round(f1));
@@ -36,9 +37,10 @@ export function synthesizeCourtSound(kind: CourtSound, rate: number): Float32Arr
     let result: number;
     if (kind === 'shoe') {
       // Borracha escorrega, agarra e chia novamente ao frear.
-      phase += (TAU * (1050 + 615 * Math.sin(4.7 * x) + 31 * Math.sin(36 * x))) / rate;
-      const motion = Math.sin(x * Math.PI) ** 1.8 * (0.58 + 0.42 * Math.cos(x * 14));
-      result = (Math.sin(phase) + 0.33 * Math.sin(2.07 * phase) + mid * 0.64) * motion;
+      phase += (TAU * (1230 + 153 * Math.sin(7 * x) + 70 * Math.sin(42 * x) + 240 * mid)) / rate;
+      const motion = Math.sin(x * Math.PI) ** 1.35 * (0.58 + 0.42 * Math.sin(x * 17));
+      result =
+        (0.65 * Math.sin(phase) + 0.27 * Math.sin(2.08 * phase) + 1.4 * (mid - low)) * motion;
     } else if (kind === 'air') {
       const swell = Math.sin(Math.PI * x) ** 2;
       result = (low + mid * x * x * 0.29) * swell * (0.4 + x);

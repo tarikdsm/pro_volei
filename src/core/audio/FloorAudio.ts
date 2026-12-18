@@ -3,8 +3,9 @@ interface FootPlayer {
   readonly pos: { z: number };
   readonly jumpY: number;
 }
+export type FootContact = 'start' | 'brake' | 'land';
 interface FloorSink {
-  footstep(pan: number, intensity: number, landing: boolean): void;
+  footstep(pan: number, intensity: number, contact: FootContact): void;
 }
 
 /** Som no arranque, na freada e na aterrissagem. Só o movimento mais forte dispara
@@ -19,7 +20,7 @@ export class FloorAudio {
     this.cooldown = Math.max(0, this.cooldown - dt);
     let pan = 0;
     let intensity = 0;
-    let landing = false;
+    let contact: FootContact = 'start';
     for (const player of players) {
       const speed = Math.hypot(player.velocity.x, player.velocity.z);
       const old = this.previous.get(player);
@@ -32,7 +33,7 @@ export class FloorAudio {
         if (amount > intensity) {
           intensity = amount;
           pan = player.pos.z / 6;
-          landing = landed;
+          contact = landed ? 'land' : fast ? 'start' : 'brake';
         }
         old.fast = fast;
         old.air = air;
@@ -40,6 +41,6 @@ export class FloorAudio {
     }
     if (!active || this.cooldown > 0 || intensity === 0) return;
     this.cooldown = 0.26;
-    this.sink.footstep(pan, intensity, landing);
+    this.sink.footstep(pan, intensity, contact);
   }
 }

@@ -46,7 +46,7 @@ test('cache limpo instala e completa uma partida rápida após reload offline', 
 }, testInfo) => {
   test.setTimeout(240_000);
   const browserProblems = collectBrowserProblems(page);
-  await page.goto('/?debug=1&autoplay=1');
+  await page.goto('/?debug=1&autoplay=1&seed=13');
   await expect(page.locator('#loading-shell')).toHaveCount(0);
   await expect
     .poll(() => page.evaluate(() => document.documentElement.dataset.offlineReady))
@@ -82,6 +82,7 @@ test('cache limpo instala e completa uma partida rápida após reload offline', 
     .map((e) => '/' + relative('dist', join(e.parentPath, e.name)).split(sep).join('/'));
   expect(files.sort()).toEqual(['/', ...built].sort());
   expect(files).toContain('/licenses/BarlowCondensed.txt');
+  expect(files).toContain('/assets/virada.mp3');
   expect(cacheSnapshot[0]!.assets.every((asset) => asset.bytes > 0)).toBe(true);
 
   await page.reload();
@@ -101,6 +102,13 @@ test('cache limpo instala e completa uma partida rápida após reload offline', 
       return [image.naturalWidth, document.fonts.check('italic 900 42px "Barlow Condensed"')];
     }),
   ).toEqual([1672, true]);
+  const theme = await page.evaluate(async () => {
+    const response = await fetch('./assets/virada.mp3');
+    const audio = new OfflineAudioContext(2, 44100, 44100);
+    const track = await audio.decodeAudioData(await response.arrayBuffer());
+    return [track.numberOfChannels, Math.round(track.duration)];
+  });
+  expect(theme).toEqual([2, 32]);
   await expect(page.locator('canvas')).toBeVisible();
   await page.getByRole('button', { name: 'Rápida — 1 set de 15' }).click();
   await page.getByRole('button', { name: 'JOGAR' }).click();

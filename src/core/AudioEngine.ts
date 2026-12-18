@@ -1,6 +1,8 @@
-// Áudio 100% procedural via Web Audio API — nenhum asset externo, funciona offline.
+// Web Audio local: sons da quadra, torcida, vinhetas e tema musical.
+import { ArenaTheme, type MusicScene } from './audio/ArenaTheme';
 import type { TimingFeedbackEvent } from '../game/feedback/TimingFeedback';
 import { CourtFoley, connectArena, type CourtSound } from './audio/CourtFoley';
+import type { FootContact } from './audio/FloorAudio';
 import { scheduleSequence } from './audio/AudioScheduler';
 import {
   DEFAULT_AUDIO_SETTINGS,
@@ -23,6 +25,9 @@ export class AudioEngine {
   private effectsGain!: GainNode;
   private crowdBus!: GainNode;
   private musicGain!: GainNode;
+  private reviewGain!: GainNode;
+  private theme?: ArenaTheme;
+  private scene: MusicScene = 'menu';
   private noiseBuf!: AudioBuffer;
   private crowdEnvelope!: GainNode;
   private crowdFilter!: BiquadFilterNode;
@@ -66,6 +71,7 @@ export class AudioEngine {
     this.effectsGain = ctx.createGain();
     this.crowdBus = ctx.createGain();
     this.musicGain = ctx.createGain();
+    this.reviewGain = ctx.createGain();
     const limiter = ctx.createDynamicsCompressor();
     limiter.threshold.value = -6;
     limiter.knee.value = 8;
@@ -75,8 +81,13 @@ export class AudioEngine {
     this.effectsGain.connect(this.master);
     this.crowdBus.connect(this.master);
     this.musicGain.connect(this.master);
+    this.reviewGain.connect(this.master);
     this.master.connect(limiter).connect(ctx.destination);
     connectArena(ctx, this.effectsGain, this.master);
+    if (typeof ctx.decodeAudioData === 'function') {
+      this.theme = new ArenaTheme(ctx, this.musicGain);
+      this.theme.transition(this.scene);
+    }
     this.applySettings(this.settings);
 
     const len = ctx.sampleRate * 3;
@@ -118,9 +129,32 @@ export class AudioEngine {
     this.settings = normalizeAudioSettings(settings);
     if (!this.ctx) return;
     this.master.gain.value = this.settings.master;
-    this.effectsGain.gain.value = this.settings.effects;
-    this.crowdBus.gain.value = this.settings.crowd;
+    const replay = this.scene === 'replay';
+    this.effectsGain.gain.value = replay ? 0 : this.settings.effects;
+    this.crowdBus.gain.value = replay ? 0 : this.settings.crowd;
+    this.reviewGain.gain.value = replay ? this.settings.effects : 0;
     this.musicGain.gain.value = this.settings.music;
+    if (this.settings.music && this.settings.master) void this.theme?.start();
+  }
+
+  setScene(scene: MusicScene): void {
+    if (scene === this.scene) return;
+    const switchBus = this.scene === 'replay' || scene === 'replay';
+    this.scene = scene;
+    this.theme?.transition(scene);
+    if (switchBus) this.applySettings(this.settings);
+  }
+
+  replayImpact(side: number, speed: number): void {
+    if (!this.ctx || !this.enabled || this.scene !== 'replay') return;
+    this.foley?.play(
+      'spike',
+      this.reviewGain,
+      0.92,
+      side * 0.44,
+      this.ctx.currentTime,
+      0.55 + 0.45 * speed,
+    );
   }
 
   settingsSnapshot(): Readonly<AudioSettings> {
@@ -266,9 +300,11 @@ export class AudioEngine {
     this.effect('air', 0.37, this.panProvider(), 0.96, Math.max(0, duration - 0.38));
   }
 
-  footstep(pan: number, intensity: number, land: boolean): void {
-    if (land) this.effect('floor', 0.16 * intensity, pan, 0.65);
-    this.effect('shoe', (land ? 0.047 : 0.074) * intensity, pan, 0.83 + 0.36 * Math.random());
+  footstep(pan: number, intensity: number, contact: FootContact): void {
+    const pitch = 0.82 + 0.37 * Math.random();
+    const land = contact === 'land';
+    this.effect('step', (land ? 0.32 : 0.19) * intensity, pan, land ? 0.83 * pitch : pitch);
+    if (contact !== 'start') this.effect('shoe', (land ? 0.025 : 0.054) * intensity, pan, pitch);
   }
 
   timingCue(event: Readonly<TimingFeedbackEvent>): void {
