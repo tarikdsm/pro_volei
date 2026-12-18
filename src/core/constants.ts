@@ -269,6 +269,7 @@ export const PLAYER = {
   aiSpeed: 5.6,
   acceleration: 31, // m/s² — atinge velocidade máxima em ~200 ms
   deceleration: 38, // m/s² — freada curta e legível
+  jumpGravity: -22,
   jumpVel: 5.4, // impulso de pulo (ataque)
   blockJumpVel: 4.6,
   height: 1.88,
@@ -316,6 +317,14 @@ export const ACTION_WINDOWS = {
   attackIdealTicks: 16,
   blockIdealTicks: 19,
   freeballIdealTicks: 5,
+} as const;
+
+/** Transição sem bola entre o apito e a próxima preparação de saque. */
+export const POINT_TIMING = {
+  nextServe: 1.85,
+  celebration: 1.65,
+  setWarning: 1,
+  banner: 1.32,
 } as const;
 
 export const TIMING_FEEDBACK = {
@@ -435,7 +444,7 @@ export const DIRECT_PLAY = {
   // Bloqueio já comprometido no ar: duas mãos, meia largura dos ombros e raio da bola.
   handSpan: 0.43,
   handHeight: 2.86,
-  contactOffset: 0.43,
+  contactOffset: 0.365,
   attackTapTicks: 7,
   attackChargeTicks: 8,
   topspin: 5.8,

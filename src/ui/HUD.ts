@@ -1,3 +1,4 @@
+import { POINT_TIMING } from '../core/constants';
 import { TeamSide } from '../core/constants';
 import { normalizeHudScale, reduceHint, type HintState, type HudScale } from './HudPreferences';
 
@@ -97,7 +98,7 @@ export class HUD {
     el.classList.remove('show');
     void el.offsetWidth;
     el.classList.add('show');
-    this.bannerTimer = 2.2;
+    this.bannerTimer = POINT_TIMING.banner;
   }
 
   hint(text: string): void {

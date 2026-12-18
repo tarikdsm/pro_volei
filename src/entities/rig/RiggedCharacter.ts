@@ -14,6 +14,7 @@ import { buildAthleteBodyParts, type BodyRegion } from './AthleteBodyGeometry';
 import { buildAthleteSkeleton, type AthleteSkeletonRig } from './AthleteSkeleton';
 import { poseFor, locomotionPose } from './athletePoses';
 import { classifyLocomotion } from './locomotion';
+import { makeShirt } from './UniformMaterial';
 import { solveTwoBoneIK } from './TwoBoneIK';
 
 /** Ações de gameplay que travam braços/pernas (IK de contato não deve competir com elas). */
@@ -27,8 +28,8 @@ const ARM_LOCK_ACTIONS: ReadonlySet<CharAction> = new Set([
   'dejected',
 ]);
 
-const ARM_L1 = 0.26; // ombro→cotovelo
-const ARM_L2 = 0.24; // cotovelo→punho
+const ARM_L1 = 0.285; // ombro→cotovelo
+const ARM_L2 = 0.255; // cotovelo→punho
 const LEG_L1 = 0.42; // quadril→joelho
 const LEG_L2 = 0.44; // joelho→tornozelo
 const PLANT_REPLANT_DISTANCE = 0.25; // root além disso força um passo curto (replante)
@@ -64,6 +65,7 @@ export class RiggedCharacter implements CharVisual {
   private actionTime = 0;
   private runPhase = 0;
   private idleClock = 0;
+  private celebrationY = 0;
   private readonly phaseSeed: number;
 
   // Locomoção direcional (Fase 4B); sem setPlanarMotion cai no legado moveSpeed-para-frente.
@@ -104,12 +106,12 @@ export class RiggedCharacter implements CharVisual {
   private readonly shortsMaterial: THREE.MeshStandardMaterial;
 
   constructor(look: CharLook, options: RiggedCharacterOptions = {}) {
-    this.heightScale = look.heightScale ?? 1;
+    this.heightScale = 1.1 * (look.heightScale ?? 1);
     const buildScale = look.buildScale ?? 1;
     this.rig = buildAthleteSkeleton({ heightScale: this.heightScale, buildScale });
     this.phaseSeed = (look.number % 12) * 0.7;
 
-    this.jerseyMaterial = new THREE.MeshStandardMaterial({ color: look.jersey, roughness: 0.7 });
+    this.jerseyMaterial = makeShirt(look.jersey, buildScale, this.heightScale);
     this.shortsMaterial = new THREE.MeshStandardMaterial({ color: look.shorts, roughness: 0.75 });
     const materials: Record<BodyRegion, THREE.MeshStandardMaterial> = {
       skin: new THREE.MeshStandardMaterial({ color: look.skin, roughness: 0.75 }),
@@ -126,6 +128,7 @@ export class RiggedCharacter implements CharVisual {
       buildScale,
     });
     for (const part of parts) {
+      materials[part.region].vertexColors = true;
       const mesh = new THREE.SkinnedMesh(part.geometry, materials[part.region]);
       // Bind com matriz identidade: os vértices já estão no espaço de mundo do rest pose.
       mesh.bind(this.rig.skeleton, new THREE.Matrix4());
@@ -139,10 +142,14 @@ export class RiggedCharacter implements CharVisual {
     if (decal) {
       for (const face of ['front', 'back'] as const) {
         const plane = new THREE.Mesh(
-          new THREE.PlaneGeometry(0.2, 0.2),
-          new THREE.MeshBasicMaterial({ map: decal(look, face), transparent: true }),
+          new THREE.PlaneGeometry(0.258, 0.246),
+          new THREE.MeshBasicMaterial({
+            map: decal(look, face),
+            transparent: true,
+            depthWrite: false,
+          }),
         );
-        plane.position.set(0, 0.02, face === 'front' ? 0.115 : -0.115);
+        plane.position.set(0, -0.007, (face === 'front' ? 0.131 : -0.115) * buildScale);
         if (face === 'back') plane.rotation.y = Math.PI;
         this.rig.joints.chest.add(plane);
       }
@@ -154,9 +161,11 @@ export class RiggedCharacter implements CharVisual {
     });
 
     // Ordem YXZ nas cadeias de IK: o solver devolve Ry(yaw)·Rx(pitch).
-    for (const joint of ['upperArmL', 'upperArmR', 'thighL', 'thighR'] as const) {
+    for (const joint of ['upperArmL', 'upperArmR'] as const) {
       this.rig.joints[joint].rotation.order = 'YXZ';
     }
+    this.rig.joints.thighL.rotation.order = 'ZXY';
+    this.rig.joints.thighR.rotation.order = 'ZXY';
   }
 
   setUniform(jersey: number, shorts: number): void {
@@ -193,7 +202,11 @@ export class RiggedCharacter implements CharVisual {
   }
 
   presentJump(jumpY: number): void {
-    this.body.position.y = jumpY;
+    // O contato de ataque é comum a todas. A impulsão visual compensa a diferença do
+    // alcance vertical do elenco apenas no ar, sem mover o ponto de contato nem o marcador.
+    const attacking = this.action === 'spikeWindup' || this.action === 'spikeHit';
+    const reachCorrection = attacking ? Math.max(0, (1.145 - this.heightScale) * 2.06) : 0;
+    this.body.position.y = jumpY + this.celebrationY + reachCorrection * Math.min(1, jumpY / 0.59);
   }
 
   // Pose paramétrica por frame com damping das juntas + locomoção direcional, IK de contato
@@ -213,14 +226,43 @@ export class RiggedCharacter implements CharVisual {
     const locomotionDriven = this.action === 'idle' || this.action === 'run';
     const p = locomotionDriven
       ? locomotionPose(loco, this.action === 'idle' && loco.mode === 'idle' ? 0 : this.runPhase)
-      : poseFor(this.action, this.actionTime, this.runPhase, this.idleClock, this.phaseSeed);
+      : poseFor(
+          this.action,
+          this.actionTime,
+          this.runPhase,
+          this.idleClock,
+          this.phaseSeed,
+          this.aimTimeLeft,
+        );
     if (locomotionDriven && loco.mode === 'idle') {
       // idle mantém o balanço determinístico próprio da atleta
       const bob = Math.sin(this.idleClock * 2.2 + this.phaseSeed) * 0.04;
       p.lShX += bob;
       p.rShX -= bob;
     }
-    this.body.position.y = this.jumpY + p.bounceY;
+    this.celebrationY = p.bounceY;
+    this.presentJump(this.jumpY);
+    const j = this.rig.joints;
+    const l = 1 - Math.exp(-16 * dt);
+    const crouch =
+      this.jumpY > 0
+        ? 0
+        : this.action === 'dive'
+          ? 0.44
+          : this.action === 'land' || this.action === 'bump'
+            ? Math.abs(p.knees) * 0.128
+            : loco.mode === 'idle' && locomotionDriven
+              ? 0.078
+              : 0.036;
+    j.hips.position.y += ((0.95 - crouch) * this.heightScale - j.hips.position.y) * l;
+    const swinging = this.action === 'spikeWindup' || this.action === 'spikeHit';
+    const reach = swinging ? Math.max(0, 1 - Math.abs(this.aimTimeLeft) / 0.16) : 0;
+    j.neck.position.y = 0.183 * this.heightScale;
+    j.shoulderL.position.y = 0.09 * this.heightScale;
+    j.shoulderR.position.y +=
+      ((0.09 + 0.12 * reach) * this.heightScale - j.shoulderR.position.y) *
+      (1 - Math.exp(-42 * dt));
+    j.handR.rotation.x += ((this.action === 'spikeHit' ? -0.55 : 0) - j.handR.rotation.x) * l;
 
     // IK resolvido ANTES do damping (com matrizes do frame anterior — 1 frame de atraso é
     // invisível) e misturado nos ALVOS: pose e IK nunca competem no mesmo damping.
@@ -229,8 +271,6 @@ export class RiggedCharacter implements CharVisual {
     const mix = (pose: number, ik: number, w: number) => pose + (ik - pose) * w;
 
     // Ombros/quadris/joelhos são negados: pose positiva = membro à frente (+z do modelo).
-    const j = this.rig.joints;
-    const l = 1 - Math.exp(-16 * dt);
     j.spine.rotation.x += (p.torsoPitch - j.spine.rotation.x) * l;
     j.spine.rotation.y += (p.torsoYaw - j.spine.rotation.y) * l;
     j.spine.rotation.z += (p.spineRoll - j.spine.rotation.z) * l;
@@ -255,20 +295,21 @@ export class RiggedCharacter implements CharVisual {
     const aw = armIK?.weight ?? 0;
     const armLX = armIK ? mix(-p.lShX, armIK.left.rootPitch, aw) : -p.lShX;
     const armRX = armIK ? mix(-p.rShX, armIK.right.rootPitch, aw) : -p.rShX;
-    const armLY = armIK ? mix(0, armIK.left.rootYaw, aw) : j.upperArmL.rotation.y;
-    const armRY = armIK ? mix(0, armIK.right.rootYaw, aw) : j.upperArmR.rotation.y;
+    const armLY = armIK ? mix(0, armIK.left.rootYaw, aw) : 0;
+    const armRY = armIK ? mix(0, armIK.right.rootYaw, aw) : 0;
     const armLZ = armIK ? mix(p.lShZ, 0, aw) : p.lShZ;
     const armRZ = armIK ? mix(p.rShZ, 0, aw) : p.rShZ;
     const elbowL = armIK ? mix(p.lElX, armIK.left.midFlex, aw) : p.lElX;
     const elbowR = armIK ? mix(p.rElX, armIK.right.midFlex, aw) : p.rElX;
+    const rightDamp = swinging ? 1 - Math.exp(-(24 + 68 * reach) * dt) : l;
     j.upperArmL.rotation.x += (armLX - j.upperArmL.rotation.x) * l;
-    j.upperArmR.rotation.x += (armRX - j.upperArmR.rotation.x) * l;
+    j.upperArmR.rotation.x += (armRX - j.upperArmR.rotation.x) * rightDamp;
     j.upperArmL.rotation.y += (armLY - j.upperArmL.rotation.y) * l;
-    j.upperArmR.rotation.y += (armRY - j.upperArmR.rotation.y) * l;
+    j.upperArmR.rotation.y += (armRY - j.upperArmR.rotation.y) * rightDamp;
     j.upperArmL.rotation.z += (armLZ - j.upperArmL.rotation.z) * l;
-    j.upperArmR.rotation.z += (armRZ - j.upperArmR.rotation.z) * l;
+    j.upperArmR.rotation.z += (armRZ - j.upperArmR.rotation.z) * rightDamp;
     j.forearmL.rotation.x += (elbowL - j.forearmL.rotation.x) * l;
-    j.forearmR.rotation.x += (elbowR - j.forearmR.rotation.x) * l;
+    j.forearmR.rotation.x += (elbowR - j.forearmR.rotation.x) * rightDamp;
 
     const lHipX = p.lHipX !== 0 ? p.lHipX : p.hips;
     const rHipX = p.rHipX !== 0 ? p.rHipX : p.hips;
@@ -278,10 +319,10 @@ export class RiggedCharacter implements CharVisual {
     const legR = legIK?.right;
     const thighLX = legL ? -legL.rootPitch : -lHipX;
     const thighRX = legR ? -legR.rootPitch : -rHipX;
-    const thighLY = legL ? -legL.rootYaw : j.thighL.rotation.y;
-    const thighRY = legR ? -legR.rootYaw : j.thighR.rotation.y;
-    const thighLZ = legL ? 0 : p.lHipZ;
-    const thighRZ = legR ? 0 : p.rHipZ;
+    const thighLY = legL ? -legL.rootYaw : 0;
+    const thighRY = legR ? -legR.rootYaw : 0;
+    const thighLZ = legL ? legL.roll : p.lHipZ;
+    const thighRZ = legR ? legR.roll : p.rHipZ;
     const shinLX = legL ? -legL.midFlex : -lKneeX;
     const shinRX = legR ? -legR.midFlex : -rKneeX;
     const legDamp = legIK ? 1 - Math.exp(-28 * dt) : l;
@@ -293,6 +334,14 @@ export class RiggedCharacter implements CharVisual {
     j.thighR.rotation.z += (thighRZ - j.thighR.rotation.z) * legDamp;
     j.shinL.rotation.x += (shinLX - j.shinL.rotation.x) * legDamp;
     j.shinR.rotation.x += (shinRX - j.shinR.rotation.x) * legDamp;
+
+    const planted = this.jumpY < 0.01 && loco.mode !== 'run';
+    j.footL.rotation.x +=
+      ((planted ? -j.thighL.rotation.x - j.shinL.rotation.x : 0.24) - j.footL.rotation.x) * legDamp;
+    j.footR.rotation.x +=
+      ((planted ? -j.thighR.rotation.x - j.shinR.rotation.x : 0.24) - j.footR.rotation.x) * legDamp;
+    j.footL.rotation.z = -j.thighL.rotation.z;
+    j.footR.rotation.z = -j.thighR.rotation.z;
 
     // Movimento secundário do cabelo: pêndulo amortecido reagindo à locomoção e ao pulo.
     if (dt > 0) {
@@ -349,11 +398,7 @@ export class RiggedCharacter implements CharVisual {
   }
 
   /** Soluções de IK das pernas para manter os pés plantados, ou null fora do plante. */
-  private solveFootPlanting(
-    dt: number,
-    mode: string,
-    locomotionDriven: boolean,
-  ): { left: ReturnType<typeof solveTwoBoneIK>; right: ReturnType<typeof solveTwoBoneIK> } | null {
+  private solveFootPlanting(dt: number, mode: string, locomotionDriven: boolean) {
     const grounded = this.jumpY <= 1e-3;
     const shouldPlant = grounded && locomotionDriven && (mode === 'idle' || mode === 'adjust');
     if (!shouldPlant) {
@@ -364,9 +409,9 @@ export class RiggedCharacter implements CharVisual {
     this.root.updateMatrixWorld(true);
     if (!this.planted || this.root.position.distanceTo(this.plantAnchor) > PLANT_REPLANT_DISTANCE) {
       this.plantAnchor.copy(this.root.position);
-      this.plantedL.set(0.11, 0.07, 0.04);
+      this.plantedL.set(0.225, 0.07 * this.heightScale, 0.085);
       this.root.localToWorld(this.plantedL);
-      this.plantedR.set(-0.11, 0.07, 0.04);
+      this.plantedR.set(-0.225, 0.07 * this.heightScale, -0.025);
       this.root.localToWorld(this.plantedR);
       this.planted = true;
     }
@@ -377,9 +422,18 @@ export class RiggedCharacter implements CharVisual {
       thigh.getWorldPosition(this.tmpA);
       j.hips.getWorldQuaternion(this.tmpQ).invert();
       this.tmpC.copy(planted).sub(this.tmpA).applyQuaternion(this.tmpQ);
-      // Joelho dobra para trás: espelha o alvo em z, resolve e desespelha os ângulos.
-      this.tmpC.z = -this.tmpC.z;
-      return solveTwoBoneIK(this.tmpC, LEG_L1 * this.heightScale, LEG_L2 * this.heightScale);
+      // Abertura lateral pelo quadril. O joelho continua dobrando para a frente.
+      const { x, y, z } = this.tmpC;
+      const roll = Math.atan2(x, -y);
+      const down = Math.hypot(x, y);
+      const l1 = LEG_L1 * this.heightScale;
+      const l2 = LEG_L2 * this.heightScale;
+      const distance = Math.max(0.001, Math.hypot(down, z));
+      const bend = Math.acos(
+        THREE.MathUtils.clamp((distance * distance - l1 * l1 - l2 * l2) / (2 * l1 * l2), -1, 1),
+      );
+      const pitch = Math.atan2(z, down) + Math.atan2(l2 * Math.sin(bend), l1 + l2 * Math.cos(bend));
+      return { rootYaw: 0, rootPitch: pitch, midFlex: -bend, roll };
     };
     return { left: solve(-1), right: solve(1) };
   }

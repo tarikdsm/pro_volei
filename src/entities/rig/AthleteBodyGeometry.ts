@@ -1,245 +1,408 @@
-// Malha skinned procedural da atleta (Fase 4A): segmentos low-poly por osso, mesclados em uma
-// geometria por região de material. Skinning rígido (cada vértice 100% num osso) — o suficiente
-// para poses/locomotion; pesos suaves podem evoluir na 4B sem mudar este contrato.
-import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { athleteRestPose, type AthleteJointName } from './AthleteSkeleton';
+// Malha própria em metros, no espaço de repouso da atleta. Silhueta, tecido, tênis, rosto
+// e penteado são seções contínuas. As cinco regiões mantêm as cores e sombras independentes.
+import type { BufferGeometry } from 'three';
+import type { AthleteJointName } from './AthleteSkeleton';
+import { ProfileMesh } from './ProfileMesh';
 
 export type BodyRegion = 'skin' | 'jersey' | 'shorts' | 'shoes' | 'hair';
-
 export interface AthleteBodyPart {
   readonly region: BodyRegion;
-  readonly geometry: THREE.BufferGeometry; // com skinIndex/skinWeight rígidos
+  readonly geometry: BufferGeometry;
 }
-
 export type AthleteHairstyle = 'short' | 'long' | 'ponytail' | 'bun' | 'braid';
-
 export interface AthleteBodyOptions {
   readonly hairstyle: AthleteHairstyle;
-  /** Escalas visuais (Fase 4C): altura em y, porte em x/z. Devem casar com o esqueleto. */
   readonly heightScale?: number;
   readonly buildScale?: number;
 }
 
-interface SegmentSpec {
-  readonly region: BodyRegion;
-  readonly bone: AthleteJointName;
-  readonly geometry: THREE.BufferGeometry;
-  /** Offset do centro do segmento em relação à origem do osso (espaço de mundo do rest pose). */
-  readonly offset: readonly [number, number, number];
-  readonly scale?: readonly [number, number, number];
-  /** Rotação (rad) aplicada à geometria antes do offset (ex.: rabo de cavalo inclinado). */
-  readonly rotationX?: number;
-  /** Rotação em z (rad) aplicada antes do offset (mechas laterais). */
-  readonly rotationZ?: number;
-}
+type Surfaces = Record<BodyRegion, ProfileMesh>;
+const INK = 0x11182b;
+const RIM = 0xdcefff;
+const ACCENT = 0xfce555;
+const WHITE = 0xffffff;
 
-function capsule(radius: number, length: number): THREE.BufferGeometry {
-  return new THREE.CapsuleGeometry(radius, length, 3, 8);
-}
-
-function sphere(radius: number, w = 10, h = 8): THREE.BufferGeometry {
-  return new THREE.SphereGeometry(radius, w, h);
-}
-
-function box(x: number, y: number, z: number): THREE.BufferGeometry {
-  return new THREE.BoxGeometry(x, y, z);
-}
-
-function mirrored(
-  region: BodyRegion,
-  boneL: AthleteJointName,
-  boneR: AthleteJointName,
-  make: () => THREE.BufferGeometry,
-  offset: readonly [number, number, number],
-  scale?: readonly [number, number, number],
-): SegmentSpec[] {
-  return [
-    { region, bone: boneL, geometry: make(), offset, scale },
-    { region, bone: boneR, geometry: make(), offset, scale },
-  ];
-}
-
-function bodySegments(hairstyle: AthleteHairstyle): SegmentSpec[] {
-  const specs: SegmentSpec[] = [
-    // camisa: tronco + cintura + mangas curtas
+function torso({ skin, jersey, shorts, shoes }: Surfaces): void {
+  // A gola e o recorte lateral acompanham o tórax. A barra fica presa ao quadril.
+  jersey.loft(
+    'chest',
+    [
+      [-0.298, 0.159, 0.099, 0, 0xb2b8d1, 'hips'],
+      [-0.263, 0.157, 0.104, 0, 0xf4f8ff, ['hips', 'spine', 0.33]],
+      [-0.228, 0.151, 0.1, -0.002, 0xd0d9fc, ['hips', 'spine', 0.56]],
+      [-0.173, 0.143, 0.096, 0, WHITE, 'spine'],
+      [-0.107, 0.156, 0.104, 0, 0xe2ebff, ['spine', 'chest', 0.6]],
+      [-0.056, 0.174, 0.112, 0.005, WHITE],
+      [0.011, 0.182, 0.119, 0.009],
+      [0.079, 0.203, 0.111, 0.004],
+      [0.133, 0.218, 0.096, 0],
+      [0.163, 0.142, 0.077, 0],
+      [0.171, 0.063, 0.06],
+    ],
+    16,
     {
-      region: 'jersey',
-      bone: 'chest',
-      geometry: capsule(0.135, 0.2),
-      offset: [0, 0.03, 0],
-      scale: [1, 1, 0.75],
+      shape(p, c, i, s, f) {
+        if (i > 7) p.y -= 0.026 * Math.abs(s);
+        if (i >= 9) p.y -= 0.032 * Math.max(0, f);
+        if (Math.abs(s) > 0.94 && i < 8) c.multiplyScalar(0.44);
+        if (i > 5 && Math.abs(s) > 0.65 && Math.abs(s) < 0.93) c.multiplyScalar(1.34);
+        if (i < 3) p.y += f * 0.007;
+      },
     },
-    {
-      region: 'jersey',
-      bone: 'spine',
-      geometry: capsule(0.115, 0.1),
-      offset: [0, 0.02, 0],
-      scale: [1, 1, 0.8],
-    },
-    ...mirrored('jersey', 'upperArmL', 'upperArmR', () => capsule(0.048, 0.1), [0, -0.06, 0]),
-    // pele: cabeça, pescoço, braços/antebraços/mãos, canelas
-    { region: 'skin', bone: 'head', geometry: sphere(0.105, 12, 9), offset: [0, 0.02, 0] },
-    { region: 'skin', bone: 'neck', geometry: capsule(0.04, 0.06), offset: [0, 0.05, 0] },
-    ...mirrored('skin', 'upperArmL', 'upperArmR', () => capsule(0.04, 0.14), [0, -0.19, 0]),
-    ...mirrored('skin', 'forearmL', 'forearmR', () => capsule(0.036, 0.2), [0, -0.12, 0]),
-    ...mirrored('skin', 'handL', 'handR', () => sphere(0.042, 8, 6), [0, -0.02, 0]),
-    ...mirrored('skin', 'shinL', 'shinR', () => capsule(0.05, 0.36), [0, -0.22, 0]),
-    // shorts: quadril + coxas
-    {
-      region: 'shorts',
-      bone: 'hips',
-      geometry: capsule(0.125, 0.1),
-      offset: [0, -0.01, 0],
-      scale: [1, 1, 0.85],
-    },
-    ...mirrored('shorts', 'thighL', 'thighR', () => capsule(0.062, 0.3), [0, -0.17, 0]),
-    // tênis
-    ...mirrored('shoes', 'footL', 'footR', () => box(0.09, 0.07, 0.22), [0, -0.035, 0.05]),
-    // cabelo: cap sempre; variações por estilo. Segmentos pendentes vão no osso hairTail
-    // (pêndulo, Fase 8); scalp/coque ficam na cabeça.
-    { region: 'hair', bone: 'head', geometry: sphere(0.11, 10, 8), offset: [0, 0.045, -0.01] },
-  ];
-  if (hairstyle === 'long') {
-    // cortina traseira em três painéis levemente curvados + mechas laterais
-    specs.push(
-      { region: 'hair', bone: 'head', geometry: box(0.15, 0.1, 0.045), offset: [0, -0.01, -0.105] },
-      {
-        region: 'hair',
-        bone: 'hairTail',
-        geometry: box(0.16, 0.16, 0.04),
-        offset: [0, -0.1, -0.025],
-        rotationX: -0.12,
-      },
-      {
-        region: 'hair',
-        bone: 'hairTail',
-        geometry: box(0.14, 0.12, 0.035),
-        offset: [0, -0.22, -0.045],
-        rotationX: -0.2,
-      },
-      {
-        region: 'hair',
-        bone: 'head',
-        geometry: box(0.035, 0.16, 0.07),
-        offset: [0.105, -0.03, -0.03],
-        rotationZ: 0.12,
-      },
-      {
-        region: 'hair',
-        bone: 'head',
-        geometry: box(0.035, 0.16, 0.07),
-        offset: [-0.105, -0.03, -0.03],
-        rotationZ: -0.12,
-      },
-    );
-  } else if (hairstyle === 'ponytail') {
-    // tufo na nuca + rabo em três segmentos afinando, com curva natural
-    specs.push(
-      { region: 'hair', bone: 'head', geometry: sphere(0.045, 8, 6), offset: [0, 0.015, -0.1] },
-      {
-        region: 'hair',
-        bone: 'hairTail',
-        geometry: capsule(0.034, 0.09),
-        offset: [0, -0.045, -0.035],
-        rotationX: -0.45,
-      },
-      {
-        region: 'hair',
-        bone: 'hairTail',
-        geometry: capsule(0.028, 0.09),
-        offset: [0, -0.13, -0.065],
-        rotationX: -0.25,
-      },
-      {
-        region: 'hair',
-        bone: 'hairTail',
-        geometry: capsule(0.02, 0.07),
-        offset: [0, -0.2, -0.075],
-        rotationX: -0.1,
-      },
-    );
-  } else if (hairstyle === 'bun') {
-    // coque alto: rosca + núcleo (fica na cabeça, sem pêndulo)
-    const ring = new THREE.TorusGeometry(0.048, 0.018, 6, 12);
-    specs.push(
-      { region: 'hair', bone: 'head', geometry: ring, offset: [0, 0.085, -0.09], rotationX: 1.2 },
-      { region: 'hair', bone: 'head', geometry: sphere(0.042, 8, 6), offset: [0, 0.09, -0.095] },
-    );
-  } else if (hairstyle === 'braid') {
-    // trança: contas afinando em cadeia no hairTail
-    specs.push({
-      region: 'hair',
-      bone: 'head',
-      geometry: sphere(0.04, 8, 6),
-      offset: [0, -0.01, -0.1],
-    });
-    const beads = [0.033, 0.03, 0.027, 0.024, 0.02] as const;
-    beads.forEach((radius, i) => {
-      specs.push({
-        region: 'hair',
-        bone: 'hairTail',
-        geometry: sphere(radius, 7, 5),
-        offset: [0, -0.05 - i * 0.055, -0.03 - i * 0.012],
-      });
-    });
-  }
-  return specs;
-}
-
-/** Aplica transformações + atributos de skinning rígido a um segmento, no espaço de bind. */
-function prepareSegment(
-  spec: SegmentSpec,
-  boneIndex: number,
-  rest: Readonly<Record<AthleteJointName, readonly [number, number, number]>>,
-  heightScale: number,
-  buildScale: number,
-): THREE.BufferGeometry {
-  const geometry = spec.geometry;
-  if (spec.scale) geometry.scale(spec.scale[0], spec.scale[1], spec.scale[2]);
-  if (spec.rotationX) geometry.rotateX(spec.rotationX);
-  if (spec.rotationZ) geometry.rotateZ(spec.rotationZ);
-  // Escala visual do corpo: porte em x/z, altura em y (casada com o esqueleto escalado).
-  geometry.scale(buildScale, heightScale, buildScale);
-  const bone = rest[spec.bone];
-  geometry.translate(
-    bone[0] + spec.offset[0] * buildScale,
-    bone[1] + spec.offset[1] * heightScale,
-    bone[2] + spec.offset[2],
   );
-  const count = geometry.getAttribute('position').count;
-  const indices = new Uint16Array(count * 4);
-  const weights = new Float32Array(count * 4);
-  for (let i = 0; i < count; i += 1) {
-    indices[i * 4] = boneIndex;
-    weights[i * 4] = 1;
-  }
-  geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(indices, 4));
-  geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(weights, 4));
-  return geometry;
+  skin.loft(
+    'neck',
+    [
+      [-0.047, 0.079, 0.066, -0.006, 0xc9ad9c, 'chest'],
+      [0.017, 0.052, 0.054, -0.001, 0xe1c2b0],
+      [0.065, 0.049, 0.052, 0, 0xf3e5d9, ['neck', 'head', 0.28]],
+      [0.103, 0.057, 0.059, 0.005, 0xe6c8b8, 'head'],
+    ],
+    10,
+  );
+  shoes.loft(
+    'chest',
+    [
+      [0.153, 0.089, 0.093, 0, RIM],
+      [0.164, 0.087, 0.088, 0, WHITE],
+      [0.169, 0.068, 0.068, 0, RIM],
+    ],
+    12,
+    {
+      shape(p, _c, _i, _s, f) {
+        p.y -= Math.max(0, f) * 0.036;
+        p.z += Math.max(0, f) * 0.024;
+      },
+    },
+  );
+  shorts.loft(
+    'hips',
+    [
+      [-0.109, 0.152, 0.088, -0.01, 0xadb5c9],
+      [-0.073, 0.188, 0.116, -0.011],
+      [-0.028, 0.199, 0.122, -0.009],
+      [0.027, 0.184, 0.112, -0.004],
+      [0.055, 0.162, 0.107, 0, 0x9fa5c6],
+      [0.067, 0.16, 0.104],
+    ],
+    14,
+  );
 }
 
-/** Monta as geometrias skinned da atleta, uma por região de material (5 draw calls no corpo). */
+function arms({ skin, jersey, shoes }: Surfaces, side: 'R' | 'L'): void {
+  const sign = side === 'L' ? 1 : -1;
+  const arm = `upperArm${side}` as const;
+  const lower = `forearm${side}` as const;
+  const hand = `hand${side}` as const;
+  // Unir a manga no próprio ombro evita uma fenda ao levar a mão acima da cabeça.
+  jersey.loft(
+    arm,
+    [
+      [-0.141, 0.057, 0.057, 0, 0xc8d7ff],
+      [-0.09, 0.061, 0.063],
+      [-0.025, 0.064, 0.07, 0, WHITE, [arm, 'chest', 0.08]],
+      [0.015, 0.064, 0.071, 0, WHITE, [arm, 'chest', 0.26]],
+      [0.041, 0.053, 0.056, 0, WHITE, [arm, 'chest', 0.4]],
+      [0.053, 0.024, 0.03, 0, WHITE, [arm, 'chest', 0.5]],
+    ],
+    10,
+    {
+      shape(p, _c, i) {
+        if (i >= 2) p.x -= sign * 0.015 * (i - 1);
+      },
+    },
+  );
+  shoes.loft(
+    arm,
+    [
+      [-0.148, 0.057, 0.058, 0, RIM],
+      [-0.133, 0.059, 0.059, 0, WHITE],
+    ],
+    10,
+  );
+  skin.loft(
+    arm,
+    [
+      [-0.558, 0.027, 0.025, 0, 0xe6bfaa, hand],
+      [-0.533, 0.028, 0.027, 0, WHITE, [lower, hand, 0.25]],
+      [-0.449, 0.033, 0.034, 0, WHITE, lower],
+      [-0.36, 0.046, 0.044, 0.001, WHITE, lower],
+      [-0.32, 0.043, 0.042, 0, WHITE, [lower, arm, 0.12]],
+      [-0.285, 0.038, 0.043, -0.004, 0xe9d4c4, [lower, arm, 0.5]],
+      [-0.25, 0.041, 0.044, 0, WHITE, [arm, lower, 0.12]],
+      [-0.192, 0.053, 0.054, 0],
+      [-0.089, 0.052, 0.053, 0, 0xcab09c],
+    ],
+    10,
+  );
+  shoes.loft(
+    lower,
+    [
+      [-0.236, 0.033, 0.032, 0, RIM],
+      [-0.205, 0.036, 0.034],
+    ],
+    8,
+  );
+  skin.loft(
+    hand,
+    [
+      [-0.108, 0.035, 0.016, 0.01, 0xead1bc],
+      [-0.078, 0.043, 0.021, 0.005],
+      [-0.035, 0.036, 0.024],
+      [0.014, 0.025, 0.023],
+    ],
+    8,
+  );
+  const lengths = [0.058, 0.072, 0.078, 0.072];
+  for (const [index, length] of lengths.entries()) {
+    const spread = (index - 1.5) * sign;
+    skin.loft(
+      hand,
+      [
+        [-0.1 - length, 0.0064, 0.007, 0.022, 0xf1dbcb],
+        [-0.123, 0.009, 0.011, 0.014],
+        [-0.084, 0.011, 0.014, 0.007],
+      ],
+      5,
+      {
+        x: spread * 0.019,
+        shape(p, _c, i) {
+          p.x += spread * (2 - i) * 0.003;
+        },
+      },
+    );
+  }
+  skin.loft(
+    hand,
+    [
+      [-0.104, 0.008, 0.008, 0.037],
+      [-0.071, 0.014, 0.014, 0.022],
+      [-0.039, 0.015, 0.014, 0.003],
+    ],
+    6,
+    {
+      shape(p, _c, i) {
+        p.x = p.x - sign * (0.065 - i * 0.019);
+      },
+    },
+  );
+}
+
+function legs({ skin, shorts, shoes }: Surfaces, side: 'R' | 'L'): void {
+  const sign = side === 'L' ? 1 : -1;
+  const thigh = `thigh${side}` as const;
+  const shin = `shin${side}` as const;
+  const foot = `foot${side}` as const;
+  const seam = (
+    p: { x: number },
+    color: { multiplyScalar(n: number): unknown },
+    _i: number,
+    s: number,
+  ) => {
+    if (s * sign > 0.92) color.multiplyScalar(1.75);
+  };
+  shorts.loft(
+    thigh,
+    [
+      [-0.17, 0.087, 0.094, 0.005, 0xadb3c9],
+      [-0.152, 0.092, 0.1, 0.005],
+      [-0.091, 0.1, 0.109, 0.001, WHITE, [thigh, 'hips', 0.2]],
+      [-0.037, 0.101, 0.108, -0.005, WHITE, [thigh, 'hips', 0.53]],
+      [0.024, 0.089, 0.088, -0.008, WHITE, [thigh, 'hips', 0.92]],
+    ],
+    10,
+    { shape: seam },
+  );
+  skin.loft(
+    thigh,
+    [
+      [-0.81, 0.036, 0.038, -0.002, 0xd3bba8, shin],
+      [-0.705, 0.042, 0.044, -0.01, WHITE, shin],
+      [-0.61, 0.058, 0.06, -0.021, WHITE, shin],
+      [-0.55, 0.061, 0.063, -0.017, WHITE, shin],
+      [-0.442, 0.047, 0.053, 0, 0xd0b29f, shin],
+      [-0.403, 0.055, 0.056, 0, 0xc1a897, [shin, thigh, 0.55]],
+      [-0.322, 0.063, 0.067, 0.004],
+      [-0.24, 0.075, 0.083, 0.007],
+      [-0.127, 0.088, 0.094, 0.006, 0xe0cbbb],
+    ],
+    10,
+  );
+  // Joelheira com espuma frontal e bordas de malha; meias caneladas e solado em camadas.
+  shoes.loft(
+    shin,
+    [
+      [-0.101, 0.061, 0.067, -0.012, INK],
+      [-0.075, 0.066, 0.076, -0.003, 0x25344a],
+      [-0.011, 0.069, 0.081, 0.008, 0x131e36, [shin, thigh, 0.43]],
+      [0.054, 0.068, 0.069, 0.007, 0x263952, [shin, thigh, 0.88]],
+      [0.082, 0.064, 0.068, 0.006, INK, thigh],
+    ],
+    10,
+  );
+  shoes.loft(
+    shin,
+    [
+      [-0.465, 0.046, 0.05, 0, RIM],
+      [-0.396, 0.045, 0.048, -0.001],
+      [-0.305, 0.052, 0.056, -0.01],
+      [-0.283, 0.052, 0.057, -0.01, 0xaec1d9],
+      [-0.276, 0.053, 0.058, -0.01],
+    ],
+    8,
+  );
+  shoes.loft(
+    foot,
+    [
+      [-0.07, 0.057, 0.124, 0.025, INK],
+      [-0.056, 0.064, 0.135, 0.025, 0x324269],
+      [-0.048, 0.065, 0.135, 0.025, WHITE],
+      [-0.032, 0.064, 0.131, 0.024, RIM],
+      [-0.012, 0.06, 0.12, 0.015, WHITE],
+      [0.007, 0.056, 0.084, -0.014, ACCENT],
+      [0.031, 0.052, 0.061, -0.039, WHITE],
+      [0.044, 0.045, 0.05, -0.04, INK],
+    ],
+    10,
+    {
+      shape(p, c, i, s, f) {
+        if (i >= 3 && i <= 5 && Math.abs(s) > 0.9) c.setHex(0x2a5793);
+        if (f > 0.8 && i < 3) p.y += 0.009;
+      },
+    },
+  );
+}
+
+function head({ skin, hair, shoes }: Surfaces, style: AthleteHairstyle): void {
+  // O perfil varia entre queixo, maçãs do rosto, testa e crânio.
+  skin.loft(
+    'head',
+    [
+      [-0.091, 0.033, 0.037, 0.043, 0xe8c3b3],
+      [-0.07, 0.061, 0.062, 0.029, 0xf7decd],
+      [-0.031, 0.081, 0.083, 0.014, 0xffeddf],
+      [0.004, 0.086, 0.092, 0.006],
+      [0.036, 0.086, 0.092, 0.002],
+      [0.085, 0.07, 0.084, -0.004],
+      [0.113, 0.045, 0.051, -0.007],
+    ],
+    16,
+  );
+  for (const sign of [-1, 1]) {
+    skin.oval('head', [0.085 * sign, -0.012, 0.003], [0.011, 0.025, 0.016], 0xf1c0ac, 6);
+    shoes.oval('head', [0.032 * sign, 0.005, 0.093], [0.0155, 0.0068, 0.004], 0xe7dfcf, 6);
+    shoes.oval('head', [0.032 * sign, 0.0058, 0.096], [0.006, 0.006, 0.0035], 0x20162a, 6);
+    shoes.oval('head', [0.032 * sign - 0.002, 0.0085, 0.099], [0.0016, 0.0016, 0.0014], WHITE, 5);
+    shoes.loft(
+      'head',
+      [
+        [0.018, 0.019, 0.003, 0.091, 0x2c1c23],
+        [0.022, 0.017, 0.004, 0.091, 0x38292d],
+      ],
+      6,
+      {
+        x: 0.032 * sign,
+        shape(p) {
+          p.y += sign * p.x * 0.085 - Math.abs(p.x) * 0.14;
+          p.z -= sign * p.x * 0.34;
+        },
+      },
+    );
+  }
+  skin.loft(
+    'head',
+    [
+      [-0.027, 0.011, 0.008, 0.097, 0xcf9683],
+      [-0.018, 0.009, 0.009, 0.099],
+      [0.008, 0.006, 0.004, 0.096],
+    ],
+    6,
+  );
+  skin.oval('head', [0, -0.047, 0.096], [0.022, 0.004, 0.004], 0xb05257, 6);
+  hair.loft(
+    'head',
+    [
+      [-0.067, 0.075, 0.083, -0.02, 0x99817a],
+      [-0.035, 0.09, 0.098, -0.016, 0xb9a69a],
+      [0.018, 0.1, 0.115, -0.014],
+      [0.078, 0.094, 0.111, -0.009],
+      [0.116, 0.064, 0.077, -0.014],
+      [0.129, 0.031, 0.039, -0.017],
+    ],
+    16,
+    {
+      shape(p, c, i, s, f) {
+        // Levanta a linha da testa. Mechas convergem para a amarração traseira.
+        if (i < 4 && f > 0) {
+          p.y += Math.pow(f, 0.58) * [0.126, 0.104, 0.064, 0.02][i] + s * 0.011;
+          p.z += f * 0.014;
+        }
+        if (Math.abs(s) > 0.32 && Math.abs(s) < 0.65) c.multiplyScalar(0.68);
+        if (style === 'short' && i > 2) p.x += 0.007 * (i - 2);
+      },
+    },
+  );
+  if (style === 'short') return;
+  if (style === 'bun') {
+    hair.oval('head', [0, 0.124, -0.074], [0.062, 0.062, 0.063], WHITE, 10);
+    return;
+  }
+  shoes.oval('head', [0, 0.053, -0.111], [0.046, 0.032, 0.031], ACCENT, 8);
+  const long = style === 'long';
+  const braid = style === 'braid';
+  hair.loft(
+    'hairTail',
+    [
+      [-0.348, 0.013, 0.014, -0.104, 0xa59586],
+      [-0.29, 0.032, 0.031, -0.081, 0xe0d3c8],
+      [-0.211, 0.042, 0.041, -0.084],
+      [-0.147, 0.05, 0.051, -0.093],
+      [-0.073, 0.045, 0.052, -0.09],
+      [-0.019, 0.049, 0.058, -0.076],
+      [0.027, 0.042, 0.046, -0.049],
+      [0.049, 0.023, 0.029, -0.037],
+    ],
+    10,
+    {
+      shape(p, c, i, s) {
+        if (long) {
+          p.x *= 2.15;
+          p.y *= 1.12;
+          p.z += 0.038;
+        }
+        if (braid) {
+          p.x = p.x * 0.65 + (i % 2 ? 0.013 : -0.013);
+          p.z = p.z * 0.72;
+        } else if (!long) {
+          p.y *= 0.84;
+          p.x += p.y * 0.12;
+        }
+        if (Math.abs(s) > 0.65) c.multiplyScalar(0.72);
+      },
+    },
+  );
+}
+
 export function buildAthleteBodyParts(
   boneIndex: Readonly<Record<AthleteJointName, number>>,
   options: AthleteBodyOptions,
 ): readonly AthleteBodyPart[] {
-  const heightScale = options.heightScale ?? 1;
-  const buildScale = options.buildScale ?? 1;
-  const rest = athleteRestPose(heightScale, buildScale);
-  const byRegion = new Map<BodyRegion, THREE.BufferGeometry[]>();
-  for (const spec of bodySegments(options.hairstyle)) {
-    const prepared = prepareSegment(spec, boneIndex[spec.bone], rest, heightScale, buildScale);
-    const list = byRegion.get(spec.region) ?? [];
-    list.push(prepared);
-    byRegion.set(spec.region, list);
+  const mesh = () => new ProfileMesh(boneIndex, options.heightScale ?? 1, options.buildScale ?? 1);
+  const surfaces: Surfaces = {
+    skin: mesh(),
+    jersey: mesh(),
+    shorts: mesh(),
+    shoes: mesh(),
+    hair: mesh(),
+  };
+  torso(surfaces);
+  for (const side of ['L', 'R'] as const) {
+    arms(surfaces, side);
+    legs(surfaces, side);
   }
-  const parts: AthleteBodyPart[] = [];
-  for (const [region, geometries] of byRegion) {
-    const merged = mergeGeometries(geometries, false);
-    if (!merged) throw new Error(`falha ao mesclar a região ${region}`);
-    for (const geometry of geometries) geometry.dispose();
-    parts.push({ region, geometry: merged });
-  }
-  return parts;
+  head(surfaces, options.hairstyle);
+  return (Object.keys(surfaces) as BodyRegion[]).map((region) => ({
+    region,
+    geometry: surfaces[region].buildGeometry(),
+  }));
 }

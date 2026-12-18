@@ -1,6 +1,6 @@
 // Decisões da IA: agendamento de aproximação/pulo e rolagens de qualidade, parametrizadas por
 // ctx.diff. Sem estado próprio. A seleção de alvo da IA fica em mechanics/ (touch/serve).
-import { AI_ATTACK, PLAYER, sideSign } from '../../core/constants';
+import { AI_ATTACK, DIRECT_PLAY, PLAYER, sideSign } from '../../core/constants';
 import { TouchPlan } from '../RallyState';
 import type { MechanicsCtx } from '../mechanics/context';
 
@@ -14,7 +14,7 @@ export class AiController {
       // Atacante corre para trás do ponto de contato; o pulo leva até ele. A aproximação é
       // imediata: a jogada da própria equipe já foi comprometida pela estratégia — o
       // reactionDelay modela percepção do adversário, não da execução do próprio plano.
-      const backoff = sideSign(side) * 0.85;
+      const backoff = sideSign(side) * DIRECT_PLAY.contactOffset;
       ctx.after(0, () => {
         if (
           ctx.rally.plan !== plan ||
@@ -22,7 +22,7 @@ export class AiController {
           (plan.tacticalRevision ?? 0) !== tacticalRevision
         )
           return;
-        athlete.moveTo(point.x + backoff * 0.9, point.z);
+        athlete.moveTo(point.x + backoff, point.z);
       });
       plan.jumpScheduledIn = contactIn - AI_ATTACK.jumpLeadSeconds; // IA pula para contato no ápice
     } else {

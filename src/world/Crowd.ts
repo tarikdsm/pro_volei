@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { Arena } from './Arena';
+import type { Arena } from './Arena';
+import { Xoshiro128StarStar } from '../core/random';
 
 // Torcida 2.0 (Fase 8): matrizes de instância ESTÁTICAS + animação inteira no vertex shader
 // (pulo, esticada e ola) via atributos por instância e uniforms O(1). A CPU não recompõe
@@ -92,6 +93,7 @@ function patchCrowdMaterial(material: THREE.MeshLambertMaterial, uniforms: Crowd
           '#include <common>',
           'attribute float aPhase;',
           'attribute float aAngle;',
+          'attribute float aArm;',
           'uniform float uTime;',
           'uniform float uAmp;',
           'uniform float uFreq;',
@@ -107,6 +109,11 @@ function patchCrowdMaterial(material: THREE.MeshLambertMaterial, uniforms: Crowd
           'float crowdBounce = max(0.0, sin(uTime * uFreq + aPhase)) * uAmp;',
           'float crowdDelta = abs(mod(aAngle - uWavePos + PI, PI2) - PI);',
           'crowdBounce += max(0.0, 0.5 - crowdDelta) * 1.3 * uWaveBoost;',
+          'float raised = max(0.0, sin(uTime * 1.65 + aPhase)) * smoothstep(0.4, 0.96, cos(aPhase*7.0));',
+          'raised = max(raised, smoothstep(0.22,0.55,crowdBounce));',
+          'float sway = sin(uTime*1.9 + aPhase) * 0.035;',
+          'transformed.x += aArm * sign(position.x) * (raised * 0.13 + sway);',
+          'transformed.y += aArm * raised * 0.68;',
           'transformed.y *= 1.0 + crowdBounce * 0.5;',
           'transformed.y += crowdBounce;',
         ].join('\n'),
@@ -114,29 +121,54 @@ function patchCrowdMaterial(material: THREE.MeshLambertMaterial, uniforms: Crowd
   };
 }
 
-/** Geometria do corpo (camisa): tronco + ombros + braços. Base do assento em y = 0.
- *  Contagens de segmentos enxutas (Fase 8, §10.2): a torcida é instanciada ~1300× e vista de
- *  longe, então poucos segmentos mantêm o orçamento de triângulos móvel (≤250 mil) sem perda
- *  visível. */
+/** Menos de 150 triângulos por pessoa incluindo cabelo, pernas e braços animados. */
 function buildBodyGeometry(): THREE.BufferGeometry {
-  const torso = new THREE.CylinderGeometry(0.15, 0.19, 0.5, 6);
-  torso.translate(0, 0.27, 0);
-  const shoulders = new THREE.SphereGeometry(0.15, 6, 4, 0, Math.PI * 2, 0, Math.PI * 0.5);
-  shoulders.translate(0, 0.5, 0);
-  const armL = new THREE.CapsuleGeometry(0.042, 0.24, 2, 4);
-  armL.rotateZ(0.42);
-  armL.translate(0.2, 0.34, 0);
-  const armR = new THREE.CapsuleGeometry(0.042, 0.24, 2, 4);
-  armR.rotateZ(-0.42);
-  armR.translate(-0.2, 0.34, 0);
-  return mergeGeos([torso, shoulders, armL, armR]);
+  const torso = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0.16, 0.04),
+      new THREE.Vector2(0.149, 0.24),
+      new THREE.Vector2(0.19, 0.48),
+      new THREE.Vector2(0.17, 0.545),
+      new THREE.Vector2(0.063, 0.592),
+    ],
+    6,
+  ).scale(1.16, 1, 0.77);
+  const parts: THREE.BufferGeometry[] = [torso];
+  for (const side of [-1, 1]) {
+    parts.push(
+      new THREE.BoxGeometry(0.132, 0.145, 0.35).translate(side * 0.093, 0.072, 0.09),
+      new THREE.CylinderGeometry(0.071, 0.049, 0.365, 5, 1, true)
+        .rotateZ(side * 0.24)
+        .translate(side * 0.202, 0.376, 0.031),
+    );
+  }
+  const geometry = mergeGeos(parts);
+  const { position } = geometry.attributes;
+  const arms: number[] = [];
+  const colors: number[] = [];
+  for (let i = 0; i < position.count; i++) {
+    const y = position.getY(i);
+    const arm = Math.abs(position.getX(i)) > 0.165 && y < 0.45;
+    arms.push(arm ? Math.max(0, (0.55 - y) * 2.74) : 0);
+    const light = y < 0.15 ? 0.18 : 0.8;
+    colors.push(light * 0.64, light * 0.85, light * 1.32);
+  }
+  geometry.setAttribute('aArm', new THREE.Float32BufferAttribute(arms, 1));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  return geometry;
 }
 
-/** Geometria da cabeça (pele). */
 function buildHeadGeometry(): THREE.BufferGeometry {
-  const head = new THREE.SphereGeometry(0.105, 6, 5);
-  head.translate(0, 0.68, 0);
-  return mergeGeos([head]);
+  const head = new THREE.SphereGeometry(0.103, 6, 4).scale(0.92, 1.2, 1).translate(0, 0.68, 0);
+  const { position } = head.attributes;
+  const colors: number[] = [];
+  for (let i = 0; i < position.count; i++) {
+    const hair = position.getY(i) > 0.71 || position.getZ(i) < -0.028;
+    colors.push(...(hair ? [0.065, 0.089, 0.18] : [0.33, 0.4, 0.56]));
+  }
+  head.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  head.setAttribute('aArm', new THREE.Float32BufferAttribute(new Float32Array(position.count), 1));
+  return head;
 }
 
 export class Crowd {
@@ -160,9 +192,12 @@ export class Crowd {
   constructor(arena: Arena, density = 1) {
     // Lotação máxima sempre; a densidade efetiva vira um prefixo via InstancedMesh.count
     // (tiers da 4E). O shuffle torna o prefixo um subconjunto uniforme.
-    const spots = computeCrowdSpots(arena.standsInfo, 0.18, Math.random);
+    // Fluxo cosmético isolado da partida: a lotação não muda ao retomar um save.
+    const random = new Xoshiro128StarStar(0x756f6c65);
+    const draw = () => random.nextFloat();
+    const spots = computeCrowdSpots(arena.standsInfo, 0.12, draw);
     for (let i = spots.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(Math.random() * (i + 1));
+      const j = Math.floor(draw() * (i + 1));
       [spots[i], spots[j]] = [spots[j], spots[i]];
     }
     this.count = spots.length;
@@ -175,13 +210,13 @@ export class Crowd {
     // Torcida "silenciada" (§6.1): tintas dessaturadas navy/teal/coral — o fundo nunca
     // contrasta mais que a quadra nem compete com a bola em voo.
     const shirtPalette = [
-      0x27435e, 0x1c4a52, 0x8a4a3a, 0x4a5a68, 0x35586b, 0x6e4438, 0x3c4f5c, 0x52616d,
+      0x192d4a, 0x185478, 0x974645, 0x475477, 0x2868ae, 0x9d7431, 0x303d67, 0x8390a4,
     ];
 
     const bodyGeo = buildBodyGeometry();
     const headGeo = buildHeadGeometry();
-    const bodyMat = new THREE.MeshLambertMaterial();
-    const headMat = new THREE.MeshLambertMaterial();
+    const bodyMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const headMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     patchCrowdMaterial(bodyMat, this.uniforms);
     patchCrowdMaterial(headMat, this.uniforms);
     this.bodyMesh = new THREE.InstancedMesh(bodyGeo, bodyMat, this.count);
@@ -189,19 +224,19 @@ export class Crowd {
 
     for (let i = 0; i < this.count; i += 1) {
       const s = spots[i];
-      phase[i] = Math.random() * Math.PI * 2;
+      phase[i] = draw() * Math.PI * 2;
       angle[i] = s.angle;
       dummy.position.set(s.pos.x, s.pos.y, s.pos.z);
       // encara o centro da quadra + jitter, constante por pessoa
-      dummy.rotation.y = Math.atan2(-s.pos.z, -s.pos.x) + Math.PI / 2 + (Math.random() - 0.5) * 0.4;
-      const sc = 0.9 + Math.random() * 0.25;
+      dummy.rotation.y = Math.atan2(-s.pos.x, -s.pos.z) + (draw() - 0.5) * 0.4;
+      const sc = 0.9 + draw() * 0.25;
       dummy.scale.set(sc, sc, sc);
       dummy.updateMatrix();
       this.bodyMesh.setMatrixAt(i, dummy.matrix);
       this.headMesh.setMatrixAt(i, dummy.matrix);
-      color.setHex(shirtPalette[Math.floor(Math.random() * shirtPalette.length)]);
+      color.setHex(shirtPalette[Math.floor(draw() * shirtPalette.length)]);
       this.bodyMesh.setColorAt(i, color);
-      color.setHex(skinPalette[Math.floor(Math.random() * skinPalette.length)]);
+      color.setHex(skinPalette[Math.floor(draw() * skinPalette.length)]);
       this.headMesh.setColorAt(i, color);
     }
     for (const mesh of [this.bodyMesh, this.headMesh]) {

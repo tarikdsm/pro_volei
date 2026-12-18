@@ -1,5 +1,5 @@
 // Esqueleto procedural da atleta 2.0 (Fase 4A): 20 ossos (Fase 8: hairTail para o movimento do
-// cabelo) nomeados, hierarquia fixa e índices estáveis para o skinning rígido. Puro Three.js
+// cabelo) nomeados, hierarquia fixa e índices estáveis para o skinning. Puro Three.js
 // (Bone/Skeleton) — roda em Node, sem DOM.
 import * as THREE from 'three';
 
@@ -43,14 +43,14 @@ const BONE_TABLE: readonly {
   { name: 'chest', parent: 'spine', position: [0, 0.18, 0] },
   { name: 'neck', parent: 'chest', position: [0, 0.17, 0] },
   { name: 'head', parent: 'neck', position: [0, 0.1, 0] },
-  { name: 'shoulderL', parent: 'chest', position: [0.2, 0.12, 0] },
-  { name: 'upperArmL', parent: 'shoulderL', position: [0.05, 0, 0] },
-  { name: 'forearmL', parent: 'upperArmL', position: [0, -0.26, 0] },
-  { name: 'handL', parent: 'forearmL', position: [0, -0.24, 0] },
-  { name: 'shoulderR', parent: 'chest', position: [-0.2, 0.12, 0] },
-  { name: 'upperArmR', parent: 'shoulderR', position: [-0.05, 0, 0] },
-  { name: 'forearmR', parent: 'upperArmR', position: [0, -0.26, 0] },
-  { name: 'handR', parent: 'forearmR', position: [0, -0.24, 0] },
+  { name: 'shoulderL', parent: 'chest', position: [0.165, 0.12, 0] },
+  { name: 'upperArmL', parent: 'shoulderL', position: [0.04, 0, 0] },
+  { name: 'forearmL', parent: 'upperArmL', position: [0, -0.285, 0] },
+  { name: 'handL', parent: 'forearmL', position: [0, -0.255, 0] },
+  { name: 'shoulderR', parent: 'chest', position: [-0.165, 0.12, 0] },
+  { name: 'upperArmR', parent: 'shoulderR', position: [-0.04, 0, 0] },
+  { name: 'forearmR', parent: 'upperArmR', position: [0, -0.285, 0] },
+  { name: 'handR', parent: 'forearmR', position: [0, -0.255, 0] },
   { name: 'thighL', parent: 'hips', position: [0.1, -0.02, 0] },
   { name: 'shinL', parent: 'thighL', position: [0, -0.42, 0] },
   { name: 'footL', parent: 'shinL', position: [0, -0.44, 0.04] },

@@ -5,7 +5,7 @@ import { buildAthleteBodyParts } from './AthleteBodyGeometry';
 describe('buildAthleteBodyParts', () => {
   const rig = buildAthleteSkeleton();
 
-  it('produz as cinco regiões com skinning rígido válido', () => {
+  it('produz as cinco regiões, transições de articulação e pesos normalizados', () => {
     const parts = buildAthleteBodyParts(rig.boneIndex, { hairstyle: 'ponytail' });
     expect(parts.map((part) => part.region).sort()).toEqual([
       'hair',
@@ -14,18 +14,33 @@ describe('buildAthleteBodyParts', () => {
       'shorts',
       'skin',
     ]);
+    let blended = 0;
     for (const part of parts) {
       const skinIndex = part.geometry.getAttribute('skinIndex');
       const skinWeight = part.geometry.getAttribute('skinWeight');
       const position = part.geometry.getAttribute('position');
+      expect(part.geometry.getAttribute('color').count).toBe(position.count);
       expect(skinIndex.count).toBe(position.count);
       expect(skinWeight.count).toBe(position.count);
       for (let i = 0; i < position.count; i += 1) {
-        expect(skinWeight.getX(i)).toBe(1); // rígido: 100% num único osso
+        const [a, b, c, d] = [
+          skinWeight.getX(i),
+          skinWeight.getY(i),
+          skinWeight.getZ(i),
+          skinWeight.getW(i),
+        ];
+        expect(a + b + c + d).toBeCloseTo(1, 6);
+        expect(Math.min(a, b, c, d)).toBeGreaterThanOrEqual(0);
+        if (b > 0) {
+          expect(skinIndex.getY(i)).toBeLessThan(rig.skeleton.bones.length);
+          expect(skinIndex.getY(i)).not.toBe(skinIndex.getX(i));
+          blended++;
+        }
         expect(skinIndex.getX(i)).toBeGreaterThanOrEqual(0);
         expect(skinIndex.getX(i)).toBeLessThan(20);
       }
     }
+    expect(blended).toBeGreaterThan(100);
   });
 
   it('penteados pendentes têm vértices skinnados no hairTail', () => {

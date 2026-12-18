@@ -118,18 +118,22 @@ export function poseFor(
   runPhase: number,
   idleClock: number,
   phaseSeed: number,
+  contactIn = Number.POSITIVE_INFINITY,
 ): AthletePose {
   const p = defaultPose();
   switch (action) {
     case 'idle': {
       const bob = Math.sin(idleClock * 2.2 + phaseSeed) * 0.04;
-      p.torsoPitch = 0.22;
+      p.torsoPitch = 0.27;
       p.hips = 0.32;
       p.knees = -0.55;
-      p.lShX = 0.65 + bob;
-      p.rShX = 0.65 - bob;
-      p.lElX = -0.5;
-      p.rElX = -0.5;
+      p.headPitch = -0.22;
+      p.lShZ = 0.075;
+      p.rShZ = -0.075;
+      p.lShX = 0.48 + bob;
+      p.rShX = 0.48 - bob;
+      p.lElX = -0.92;
+      p.rElX = -0.92;
       break;
     }
     case 'run': {
@@ -177,31 +181,37 @@ export function poseFor(
       break;
     }
     case 'spikeWindup': {
-      // no ar, armando o braço
-      const k = ease01(t * 5);
-      p.torsoPitch = -0.15;
-      p.torsoYaw = -0.35 * k;
-      p.rShX = -2.4 * k; // braço de ataque atrás/acima
-      p.rElX = -1.2 * k;
-      p.lShX = 1.8 * k; // braço de equilíbrio à frente
-      p.lElX = -0.4;
-      p.lHipX = 0.5;
-      p.rHipX = 0.2;
-      p.lKneeX = -0.9;
-      p.rKneeX = -0.9;
+      // Primeiro o cotovelo sobe e o tronco abre. A palma já vem à frente ANTES do contato.
+      const k = ease01(t * 6);
+      const swing = phase(0.154 - contactIn, 0, 0.14);
+      const release = swing * swing * (3 - 2 * swing);
+      p.torsoPitch = -0.23 + 0.35 * release;
+      p.torsoYaw = -0.62 * k + 0.82 * release;
+      p.spineRoll = 0.085 * k - 0.17 * release;
+      p.rShX = 2.46 * k + 0.28 * release;
+      p.rShZ = -1.05 * k + 1.23 * release;
+      p.rElX = -1.82 * k + 1.79 * release;
+      p.lShX = 2.56 * k - 1.74 * release;
+      p.lShZ = 0.21;
+      p.lElX = -0.19 - 0.48 * release;
+      p.lHipX = 0.16 + 0.32 * release;
+      p.rHipX = -0.12 + 0.24 * release;
+      p.lKneeX = -0.82;
+      p.rKneeX = -1.14;
       break;
     }
     case 'spikeHit': {
-      // chicotada: whip com overshoot + crunch do tronco e recolhida das pernas
-      const whip = easeOutBack(phase(t, 0, 0.14), 1.7);
-      p.torsoPitch = 0.42 * whip;
-      p.torsoYaw = 0.28 * whip;
-      p.rShX = -2.4 + 3.4 * whip;
-      p.rElX = -0.15;
-      p.lShX = 0.6;
-      p.lElX = -0.5;
-      p.lKneeX = -0.5 - 0.25 * whip;
-      p.rKneeX = -0.5 - 0.25 * whip;
+      const whip = easeOutBack(phase(t, 0, 0.23), 1.15);
+      p.torsoPitch = 0.12 + 0.35 * whip;
+      p.torsoYaw = 0.2 + 0.33 * whip;
+      p.spineRoll = -0.085;
+      p.rShX = 2.74 - 1.79 * whip;
+      p.rShZ = 0.18 + 0.33 * whip;
+      p.rElX = -0.03 - 0.29 * whip;
+      p.lShX = 0.8 - 0.57 * whip;
+      p.lElX = -0.68;
+      p.lKneeX = -0.85 + 0.4 * whip;
+      p.rKneeX = -1.06 + 0.42 * whip;
       break;
     }
     case 'block': {

@@ -1,7 +1,13 @@
 // Fluxo de ponto → set → partida: orquestração (placar + apresentação + transições) sobre um
 // contexto injetado. As decisões puras ficam em rules/scoring.ts; aqui é o "como" (banners,
 // áudio, câmera, rodízio, agendamento). Extraído de Match.ts (1.6).
-import { TeamSide, otherSide, sideSign, type SetScoringFormat } from '../../core/constants';
+import {
+  POINT_TIMING,
+  TeamSide,
+  otherSide,
+  sideSign,
+  type SetScoringFormat,
+} from '../../core/constants';
 import type { BallSimulationPort } from '../simulation/BallSimulationPort';
 import { Team } from '../Team';
 import { RallyState } from '../RallyState';
@@ -132,7 +138,7 @@ export function awardPoint(
   const { target, cap } = setTargets(ctx.format, ctx.setNumber);
   const [h, a] = ctx.score;
   const setOver = isSetOver(h, a, target, cap);
-  ctx.after(2.6, () => {
+  ctx.after(POINT_TIMING.nextServe, () => {
     if (setOver) endSet(ctx, setWinner(h, a));
     else ctx.beginServePrep();
   });
@@ -140,7 +146,7 @@ export function awardPoint(
   // set point / match point aviso
   const spLeader = setPointLeader(h, a, target, cap);
   if (spLeader !== null) {
-    ctx.after(1.4, () =>
+    ctx.after(POINT_TIMING.setWarning, () =>
       ctx.hooks.banner(spLeader === TeamSide.HOME ? 'SET POINT — VOCÊ!' : 'SET POINT — CPU', ''),
     );
   }
