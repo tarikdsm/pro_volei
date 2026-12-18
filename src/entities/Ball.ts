@@ -50,6 +50,10 @@ export class Ball implements MatchBallPort {
     this.syncVisualSnapshots();
   }
 
+  get replayMeshes() {
+    return { shadow: this.shadow, trail: this.wake.mesh };
+  }
+
   /** lança a bola com velocidade v0 a partir de p0 */
   launch(p0: THREE.Vector3, v0: THREE.Vector3, gravity = GRAVITY): void {
     this.gravity = gravity;

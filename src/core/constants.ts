@@ -476,3 +476,6 @@ export const DIRECT_PLAY = {
   impactScale: 0.22,
   impactSeconds: 0.14,
 } as const;
+
+// Seis segundos simulados do rali, com um breve trecho da queda após o apito.
+export const REPLAY = { seconds: 6, hz: 30, finish: 0.45 } as const;

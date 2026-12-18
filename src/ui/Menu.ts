@@ -6,6 +6,7 @@ import type { AudioSettings } from '../core/audio/AudioSettings';
 import { RELEASE_METADATA } from '../platform/ReleaseMetadata';
 import type { PadCommand } from '../core/input/GamepadInput';
 import { matchChoices, titleScreen, controlGuide } from './TitleScreen';
+import type { ReplayViewer } from './ReplayViewer';
 import { bindMenuFocusNavigation, navigatePad } from './MenuFocusNavigator';
 
 export type PreferencePatch = Partial<Omit<Preferences, 'audio'>> & {
@@ -48,6 +49,7 @@ export interface CosmeticMenuEntry {
 // a pausa de portrait (§7.1) e a vitória compacta com contagem de revanche.
 export class Menu {
   private root: HTMLElement;
+  replay?: ReplayViewer;
   difficulty: 0 | 1 | 2 = 1;
   format: 0 | 1 | 2 = 0;
   onPractice: (() => void) | null = null;
@@ -430,6 +432,7 @@ export class Menu {
         <h2 class="endtitle ${homeWon ? 'win' : 'lose'}">${homeWon ? '🏆 VITÓRIA' : 'DERROTA'} · Sets ${scoreline}</h2>
         <p class="tagline">Revanche em <span id="rematch-count">${remaining}</span> s · gire para o menu</p>
       </div>`;
+    this.offerReplay(() => this.showVictoryCompact(homeWon, scoreline, seconds, onExpire));
     const label = this.root.querySelector('#rematch-count')!;
     this.countdownId = setInterval(() => {
       remaining -= 1;
@@ -462,6 +465,7 @@ export class Menu {
         <button id="btn-cup-compact" class="big-btn">${action}</button>
       </div>`;
 
+    this.offerReplay(() => this.showCupResult(view));
     const continueFlow = (): void => {
       this.clearCountdown();
       if (champion) {
@@ -485,7 +489,32 @@ export class Menu {
     }, 1000);
   }
 
+  private offerReplay(back: () => void): void {
+    const replay = this.replay;
+    const panel = this.root.querySelector('.panel');
+    if (!replay?.available || !panel) return;
+    const button = document.createElement('button');
+    button.className = 'ghost-btn';
+    button.id = 'btn-replay';
+    button.textContent = 'REVER LANCE';
+    const primary = panel.querySelector('.big-btn');
+    if (primary) primary.after(button);
+    else panel.append(button);
+    button.addEventListener('click', () => {
+      this.clearCountdown();
+      const previous = this.escapeAction;
+      this.escapeAction = () => {
+        replay.close();
+        this.escapeAction = previous;
+        back();
+        this.root.querySelector<HTMLButtonElement>('#btn-replay')?.focus();
+      };
+      replay.open(this.root, this.escapeAction);
+    });
+  }
+
   private clearCountdown(): void {
+    this.replay?.close();
     if (this.countdownId !== null) {
       clearInterval(this.countdownId);
       this.countdownId = null;
@@ -510,6 +539,7 @@ export class Menu {
     this.root
       .querySelector('#btn-controls')!
       .addEventListener('click', () => this.showControls(() => this.showPause()));
+    this.offerReplay(() => this.showPause());
     this.root.querySelector('#btn-resume')!.addEventListener('click', () => {
       this.hide();
       this.onResume?.();
@@ -536,6 +566,7 @@ export class Menu {
         <button id="btn-again" class="big-btn">${practice ? 'REPETIR TREINO' : 'JOGAR DE NOVO'}</button>
         <button id="btn-end-menu" class="ghost-btn">MENU PRINCIPAL</button>
       </div>`;
+    this.offerReplay(() => this.showVictory(homeWon, stats, scoreline, practice));
     this.root.querySelector('#btn-end-menu')!.addEventListener('click', () => this.showTitle());
     // Revanche in-place (5A): preserva dificuldade/formato escolhidos, sem recarregar a página.
     this.root.querySelector('#btn-again')!.addEventListener('click', () => {
@@ -568,6 +599,7 @@ export class Menu {
         <button id="btn-cup-result" class="big-btn">${action}</button>
         <button id="btn-cup-result-back" class="ghost-btn">VOLTAR AO MENU</button>
       </div>`;
+    this.offerReplay(() => this.showCupResult(view));
     this.root.querySelector('#btn-cup-result')!.addEventListener('click', () => {
       if (champion) this.showCup();
       else {
@@ -582,6 +614,7 @@ export class Menu {
 
   hide(): void {
     this.clearCountdown();
+    this.escapeAction = () => {};
     if (
       document.activeElement instanceof HTMLElement &&
       this.root.contains(document.activeElement)

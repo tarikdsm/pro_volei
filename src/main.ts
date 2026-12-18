@@ -5,6 +5,9 @@ import { Court } from './world/Court';
 import { Arena } from './world/Arena';
 import { Crowd } from './world/Crowd';
 import { Referee } from './world/Referee';
+import { Ball } from './entities/Ball';
+import { ReplayTape } from './systems/replay/ReplayTape';
+import { ReplayViewer } from './ui/ReplayViewer';
 import { Effects } from './systems/Effects';
 import { CameraDirector } from './systems/CameraDirector';
 import { Match, type MatchStats } from './game/Match';
@@ -350,6 +353,7 @@ let activeMatchMode: 'quick' | 'cup' | 'practice' = 'quick';
 let activeCupMatch: Readonly<CupMatchConfig> | null = null;
 let lastVictory: { homeWon: boolean; stats: MatchStats; scoreline: string } | null = null;
 let lastCupResult: CupResultView | null = null;
+const matchBall = new Ball();
 const match = new Match(
   {
     banner: (t, s) => hud.banner(t, s),
@@ -379,6 +383,7 @@ const match = new Match(
     slowMo,
     strike: (kind, origin, velocity) => {
       hud.showSpeed(kind, velocity.length());
+      if (kind === 'spike' && effectiveAccessibility.replayEnabled) tape.markStrike(origin.z);
       if (effectiveAccessibility.motionProfile === 'full') effects.impact.trigger(origin, velocity);
     },
     matchEnd: (homeWon, stats, scoreline) => {
@@ -437,9 +442,31 @@ const match = new Match(
     referee,
     arena,
   },
-  { random: randomHub, telemetry: debugTelemetry, humanSide: autoplay ? null : undefined },
+  {
+    random: randomHub,
+    telemetry: debugTelemetry,
+    humanSide: autoplay ? null : undefined,
+    ball: matchBall,
+  },
 );
 scene.add(match.group);
+// O replay opera somente na apresentação. A seleção, os efeitos e o rastro do
+// instante pausado não pertencem aos quadros anteriores do lance.
+const teams = [match.home.group, match.away.group];
+const overlays = match.group.children.filter(
+  (child) => child !== matchBall.group && child !== match.home.group && child !== match.away.group,
+);
+const tape = new ReplayTape(
+  [...teams, matchBall.mesh, matchBall.replayMeshes.shadow],
+  [...overlays, effects.group, matchBall.replayMeshes.trail],
+);
+const replay = new ReplayViewer(
+  tape,
+  matchBall.mesh,
+  (camera) => renderer.render(scene, camera),
+  markCameraLayoutDirty,
+);
+menu.replay = replay;
 applyTeamShadowQuality = (enabled) => {
   match.home.setDynamicShadows(enabled);
   match.away.setDynamicShadows(enabled);
@@ -454,6 +481,7 @@ recovery.bindRenderer(renderer.domElement, {
   onRestore: () => {
     match.snapPresentation();
     lastPresentationNow = performance.now();
+    replay.invalidate();
     if (appState === 'playing' && !portraitBlocked) audio.resume();
   },
   resetRenderer: () => {
@@ -506,6 +534,7 @@ function applyCosmetics(): void {
 function applyPreferences(): void {
   const preferences = saveRepository.snapshot().preferences;
   effectiveAccessibility = resolveAccessibilityPreferences(preferences, systemMotionProfile);
+  if (!effectiveAccessibility.replayEnabled) tape.clear();
   menu.setPreferencesState(preferences);
   hud.setScale(preferences.hudScale);
   director.setMotionPreferences(
@@ -563,6 +592,7 @@ function startConfiguredMatch(
   awayTacticalProfile?: CupMatchConfig['awayTacticalProfile'],
 ): void {
   slowMotionClock.trigger(1, 0);
+  tape.clear();
   if (!portraitBlocked) audio.resume();
   audio.uiClick();
   appState = nextAppState(appState, 'start');
@@ -769,6 +799,7 @@ window.addEventListener('resize', () => {
   director.camera.aspect = window.innerWidth / window.innerHeight;
   director.camera.updateProjectionMatrix();
   touch?.refreshLayout();
+  replay.invalidate();
   syncTouchOrientation();
   markCameraLayoutDirty();
 });
@@ -821,6 +852,7 @@ function frame(now: number): void {
   // Menus/pausa/fim drenam bordas antigas sem entregá-las à simulação.
   if (!active) {
     input.consumeUntil(now);
+    if (!recovery.blocked && replay.frame(visualDt)) return;
     // A primeira cena aquece os shaders e mantém o fundo dos painéis. Enquanto ela
     // estiver congelada, o relógio e os controles continuam ativos sem redesenhar a arena.
     if (!lastActiveForQuality && !cameraLayoutDirty && loadingShellRemoved) {
@@ -854,6 +886,9 @@ function frame(now: number): void {
   }
   lastActiveForQuality = active;
 
+  if (active && effectiveAccessibility.replayEnabled && !recovery.blocked) {
+    tape.capture(match.state, simulationFrame.simulationSeconds);
+  }
   const simulatedDt = simulationFrame.steps / SIMULATION_TIMING.hz;
   crowd.update(simulatedDt);
   referee.update(simulatedDt);

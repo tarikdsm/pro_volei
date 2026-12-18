@@ -316,5 +316,14 @@ test('pausa na horizontal volta à capa e permite treinar uma cortada com dois d
     .toBe('power-spike');
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await expect(page.locator('#shot-speed')).toContainText('ATAQUE');
+  await page.getByRole('button', { name: 'Pausar partida' }).tap();
+  await page.locator('#btn-replay').tap();
+  await page.locator('#replay-hit').tap();
+  await expect(page.locator('#replay-toggle')).toHaveText(/SEGUIR|REPETIR/);
+  await expect(page.locator('#replay-angle')).toHaveText('REDE');
+  await page.locator('#replay-angle').tap();
+  await expect(page.locator('#replay-angle')).toHaveText('LATERAL');
+  await page.locator('#replay-back').tap();
+  await expect(page.locator('#btn-resume')).toBeVisible();
   await expectNoBrowserProblems(problems, info);
 });
