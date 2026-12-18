@@ -1,20 +1,54 @@
-# Baseline de performance
+# Desempenho do Pró Volei
 
-Este diretório guarda o **baseline reproduzível** de performance do Pró Volei, usado como
-referência para provar ganho e detectar regressão nas otimizações de perf (M9/M10/M11/B9/B10/B11).
+Use o perfil de produção para medir a abertura e sessões longas. O teste curto do ambiente
+de desenvolvimento continua disponível para inspecionar custos de desenho.
 
-> ⚠️ **Baseline INFORMATIVO, nunca gate.** Os números vêm de Chromium **headless** (CI/dev), que
-> é ~10× mais lento que o hardware alvo e ruidoso entre execuções. Servem só para comparar
-> **antes/depois** de cada otimização — **não** viram threshold de FPS no `npm run check`/CI.
+## Produção
 
-O fechamento do marco de IA 3A–3C não regenerou este baseline gráfico: não houve passe de
-render/arte e uma medição nova sugeriria uma comparação que não foi feita. Performance visual
-permanece em fase futura, atualmente pausada; `baseline-latest.json` continua sendo a última
-medição reproduzível disponível.
+```sh
+npm run build
+npx playwright install chromium
+npm run perf:release           # três aberturas frias e três recargas
+npm run perf:release -- 1800   # inclui uma partida de 30 minutos com revanches
+```
 
-## Como o harness mede
+O arquivo `tests/perf/session.mjs` serve uma cópia imutável de `dist/` em memória, apenas em
+127.0.0.1 e porta aleatória. Aplica gzip quando há redução de tamanho e inclui as dependências
+do modo offline na soma dos bytes. Usa o Chromium headless em 1366 × 768. Em Linux com X11
+e driver de vídeo, `PRO_VOLEI_E2E_GPU=1 npm run perf:release -- 1800` habilita a GPU local.
+Confira `session.renderer` no resultado. A opção sozinha não garante aceleração por hardware.
 
-O harness é o teste Playwright `tests/e2e/performance.spec.ts`. Ele:
+- Cada par de aberturas começa em um perfil novo, com simulação de 1,6 Mbps de download,
+  750 kbps de upload e 150 ms de latência. A recarga vem depois que a PWA sinaliza
+  a instalação do cache. Os tempos partem do início da navegação.
+- `readyMs` marca a presença de JOGAR após a saída da tela de carregamento.
+  `coverMs` espera a capa e as fontes. `courtMs` inclui o clique feito após a capa e a
+  exibição do placar. Os três medem etapas distintas.
+- Se houver uma duração, o script abre outra página sem limitação de banda, usa a semente
+  10 e joga pelo teclado, sem modificar estado ou relógio da simulação. A cada sexto da
+  sessão registra tempos de quadro e heap JavaScript depois da coleta de lixo. O primeiro
+  intervalo serve de aquecimento. São cinco minutos de aquecimento para 1.800 s.
+- O número de partidas, ataques acionados e mudanças no placar é cumulativo. Uma mudança
+  no placar também pode ser o início de um set. O histograma usa décimos de milissegundo,
+  com a última faixa em 100,1 ms ou mais.
+- Saída local em `.playwright-mcp/release-profile.json`. Falta de avanço da partida longa,
+  erros do navegador e falhas de carregamento encerram o comando com erro. As medidas de
+  velocidade são informativas. Compare amostras do mesmo navegador, GPU, resolução e carga.
+
+Os [orçamentos do projeto](../superpowers/specs/2026-07-12-pro-volei-2-0-design.md#102-orçamentos-de-release)
+distinguem resultados de laboratório e aferição em aparelhos físicos. Emulação de tela e
+toque não mede o desempenho de uma GPU móvel.
+
+## Referência de desenvolvimento
+
+O [perfil de 18/12/2026](baseline-2026-12-18.json) usou Chromium 149 em modo headless com
+GPU AMD Radeon integrada e janela 1280 × 720. As medições de julho com renderização por
+software não são comparáveis em FPS. O teste do contrato em `tests/perf/baseline.spec.ts`
+confere a estrutura dos dados e não exige FPS do servidor de CI.
+
+### Como o teste mede
+
+O teste Playwright `tests/e2e/performance.spec.ts` executa a sequência abaixo.
 
 1. Abre o jogo, inicia uma partida e exercita o saque (mesma sequência determinista do smoke).
 2. Zera os contadores e observa **5 s** de jogo, coletando por frame:
@@ -28,7 +62,7 @@ O harness é o teste Playwright `tests/e2e/performance.spec.ts`. Ele:
 3. Valida o formato contra `tests/perf/schema.ts` e grava o resultado em
    [`baseline-latest.json`](./baseline-latest.json).
 
-## Como rodar
+### Como rodar
 
 ```bash
 npm run perf:baseline     # roda o harness e regenera docs/perf/baseline-latest.json

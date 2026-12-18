@@ -1,5 +1,5 @@
 {
-  "collectedAt": "2026-07-19T08:36:57.564Z",
+  "collectedAt": "2026-12-18T21:40:58.927Z",
   "environment": {
     "project": "chromium",
     "headless": true,
@@ -10,24 +10,24 @@
     "note": "Baseline INFORMATIVO em Chromium headless. NÃO é orçamento de hardware nem gate de CI; use só para comparar antes/depois das otimizações de perf."
   },
   "frameTime": {
-    "averageFps": 5.9,
-    "p50Ms": 183.2,
-    "p95Ms": 199.9,
-    "p99Ms": 200.1,
-    "frameCount": 30,
-    "durationMs": 5113
+    "averageFps": 60.2,
+    "p50Ms": 16.7,
+    "p95Ms": 16.7,
+    "p99Ms": 16.8,
+    "frameCount": 301,
+    "durationMs": 5002
   },
   "rendering": {
-    "drawCallsPerFrameAvg": 219.2,
-    "drawCallsPerFrameMax": 231,
-    "rendererInfoCallsAvg": 227.3,
-    "rendererInfoTrianglesAvg": 148435,
-    "sampleCount": 33
+    "drawCallsPerFrameAvg": 194.6,
+    "drawCallsPerFrameMax": 197,
+    "rendererInfoCallsAvg": 195.3,
+    "rendererInfoTrianglesAvg": 346179,
+    "sampleCount": 301
   },
   "heap": {
-    "browserUsedBytes": 29400000,
+    "browserUsedBytes": 35100000,
     "browserDeltaBytes": 0,
-    "cdpUsedBytes": 24111672,
-    "cdpTotalBytes": 34390016
+    "cdpUsedBytes": 20178032,
+    "cdpTotalBytes": 37548032
   }
 }
