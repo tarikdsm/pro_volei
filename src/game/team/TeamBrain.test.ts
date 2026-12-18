@@ -148,6 +148,52 @@ describe('TeamBrain', () => {
     ).toHaveLength(2);
   });
 
+  it.each([TeamSide.HOME, TeamSide.AWAY])(
+    'abre só as atacantes da rede, em ordem lateral, de cada lado (%i)',
+    (side) => {
+      let slots = [0, 1, 2, 3, 4, 5];
+      for (let rotation = 0; rotation < 6; rotation++) {
+        const athletes = snapshots(side, slots).map((athlete) => ({
+          ...athlete,
+          position: fromLocalCourt(
+            {
+              x: athlete.row === 'front' ? -7 : -1.8,
+              z: -toLocalCourt(athlete.base, side).z,
+            },
+            side,
+          ),
+        }));
+        for (const setter of athletes) {
+          const plan = new TeamBrain().plan(
+            frame(side, slots, {
+              phase: 'offense-transition',
+              athletes,
+              activeAthleteId: setter.athleteId,
+              contactPoint: fromLocalCourt({ x: -1.1, z: 0.6 }, side),
+              setterAthleteId: setter.athleteId,
+            }),
+          );
+          expectValid(plan, side);
+          const approaches = plan.assignments.filter((a) => a.role.startsWith('attack-'));
+          expect(approaches).toHaveLength(3);
+          const middle = approaches.find((a) => a.role === 'attack-center')!;
+          const behindLine = -toLocalCourt(middle.target, side).x > COURT.attackLine;
+          expect(behindLine).toBe(setter.row === 'front');
+          const fast = approaches
+            .filter((a) => -toLocalCourt(a.target, side).x < COURT.attackLine)
+            .sort((a, b) => toLocalCourt(a.target, side).z - toLocalCourt(b.target, side).z);
+          const available = athletes
+            .filter((a) => a.row === 'front' && a !== setter)
+            .sort((a, b) => toLocalCourt(a.position, side).z - toLocalCourt(b.position, side).z);
+          expect(fast.map((a) => a.athleteId)).toEqual(available.map((a) => a.athleteId));
+          expect(fast[0].role).toBe('attack-left');
+          expect(fast.at(-1)?.role).toBe('attack-right');
+        }
+        slots = rotateSlots(slots);
+      }
+    },
+  );
+
   it('forma cobertura de ataque espelhada ao redor da atacante e da levantadora', () => {
     const homeFrame = frame(TeamSide.HOME, [0, 1, 2, 3, 4, 5], {
       phase: 'attack-coverage',

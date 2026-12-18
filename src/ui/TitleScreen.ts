@@ -74,8 +74,8 @@ export function controlGuide(): string {
     <p>Para ativar um controle conectado, mova o analógico ou aperte um botão.</p>
     <ol>
       <li><b>Saque</b> Mire o círculo, segure a ação e solte na faixa verde.</li>
-      <li><b>Passe</b> Corra até a marca. Quando aparecer a linha, aponte para a companheira e use a ação na chegada da bola.</li>
-      <li><b>Levantamento</b> Escolha esquerda, meio ou direita e toque na marca verde.</li>
+      <li><b>Passe</b> Corra até a marca. Quando vir a linha, aponte para a colega. Soltar mantém a escolha. A ação melhora a precisão e ajuda contra uma cortada forte.</li>
+      <li><b>Levantamento</b> Aponte à esquerda, para a frente ou à direita. Se a levantadora estiver na rede, o meio chama o ataque do fundo. Toque para levantar alto ou segure para acelerar.</li>
       <li><b>Cortada</b> Segure a ação na faixa verde. No ar, desvie das mãos marcadas. Na borda amarela, uma pancada pode desviar nos dedos e sair. Um toque curto com direção coloca a bola. Sem direção, faz uma largada.</li>
       <li><b>Bloqueio</b> Acompanhe a atacante junto à rede e segure a ação para fechar o ângulo.</li>
     </ol>

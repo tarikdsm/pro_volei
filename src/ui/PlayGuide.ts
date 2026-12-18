@@ -93,7 +93,7 @@ export class PlayGuide {
       this.line.setAttribute('d', `M ${source.x} ${source.y} L ${dest.x} ${dest.y}`);
       const anchor = this.project({ ...recipient, y: 2.12 });
       const name = HOME_ROSTER[recipient.index];
-      setLabel(this.label, `${name.number}  ${name.name}`);
+      setLabel(this.label, `${recipient.pipe ? 'FUNDO · ' : ''}${name.number}  ${name.name}`);
       this.place(this.label, anchor.x, anchor.y);
     } else {
       this.line.setAttribute('d', '');

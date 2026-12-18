@@ -815,3 +815,31 @@ it('câmera lenta entra uma vez antes da batida e a mira continua respondendo', 
   expect(slow[0][0] * slow[0][1]).toBeCloseTo(0.35);
   expect(hc.aim.z).toBeGreaterThan(z + 1);
 });
+
+it('a plataforma traz o passe básico sem ação, mas uma defesa forte ainda pede o botão', () => {
+  const player = new HumanController();
+  const { ctx } = makeCtx();
+  const passer = makeAthlete(-3, 0, 0).athlete;
+  const setter = makeAthlete(-1, 0, 1).athlete;
+  assignPlan(player, ctx, passer, 'pass', 1);
+  ctx.teamOf = () => makeRoster([passer, setter]);
+  player.update(1 / 60, makeFrame({ tick: 1, axis: { x: 1, z: 0 } }), ctx);
+  expect(ctx.rally.plan?.recipient).toBe(setter);
+  expect(player.reachQuality(false, true, ctx)).toBeGreaterThan(0.5);
+  expect(player.reachQuality(true, true, ctx)).toBeGreaterThan(0.45);
+  ctx.rally.lastKind = 'spike';
+  expect(player.reachQuality(true, true, ctx)).toBeLessThan(0.45);
+});
+
+it('só inicia o salto da pipe quando o pé já saiu da linha de ataque', () => {
+  const player = new HumanController();
+  const { ctx } = makeCtx();
+  const back = makeAthlete(-3.06, 0, 0);
+  const plan = assignPlan(player, ctx, back.athlete, 'spike', 51, 0.27);
+  plan.point.set(-3.15, 3, 0);
+  player.update(1 / 60, makeFrame({ tick: 1, pressed: true, actionDown: true }), ctx);
+  expect(back.jumps).toHaveLength(0);
+  back.athlete.pos.x = -3.5;
+  player.update(1 / 60, makeFrame({ tick: 2, actionDown: true }), ctx);
+  expect(back.jumps).toHaveLength(1);
+});

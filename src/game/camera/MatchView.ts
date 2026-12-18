@@ -1,4 +1,4 @@
-import { CAMERA_FEEL, DIRECT_PLAY, TeamSide } from '../../core/constants';
+import { CAMERA_FEEL, COURT, DIRECT_PLAY, TeamSide } from '../../core/constants';
 import type { CameraFrame, CameraPoint } from '../../systems/camera/CameraFrame';
 import type { HumanController } from '../control/HumanController';
 import type { RallyState } from '../RallyState';
@@ -83,6 +83,7 @@ export class MatchView {
       recipient: recipient
         ? {
             index: recipient.index,
+            pipe: mode === 'set' && Math.abs(recipient.target.x) > COURT.attackLine,
             x: recipient.char.root.position.x,
             z: recipient.char.root.position.z,
           }

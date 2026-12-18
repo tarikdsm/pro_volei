@@ -198,10 +198,28 @@ export class TeamBrain {
   ): LocalAssignment[] {
     const { active, target } = this.activeContact(frame, athletes, 'Transição ofensiva');
     const remaining = athletes.filter((athlete) => athlete.athleteId !== active.athleteId);
-    return [
+    // Preservar a ordem lateral evita cruzamento de rotas. A proximidade isolada
+    // mandava atletas do fundo para a rede na frente das opções legais de ataque.
+    const front = remaining
+      .filter((a) => a.row === 'front')
+      .sort(
+        (a, b) => a.position.z - b.position.z || a.base.z - b.base.z || a.athleteId - b.athleteId,
+      );
+    const back = remaining.filter((a) => a.row === 'back');
+    const [left, middle, right, ...cover] = TEAM_TACTICS.offenseTransition;
+    const lanes = front.length === 3 ? [left, middle, right] : [left, right];
+    const occupied = [target];
+    const assignments: LocalAssignment[] = [
       { athleteId: active.athleteId, role: 'active', target },
-      ...this.assignFormation(remaining, TEAM_TACTICS.offenseTransition, [target]),
     ];
+    for (const [index, athlete] of front.entries()) {
+      const lane = lanes[index];
+      const approach = this.separateTarget(lane.target, occupied);
+      occupied.push(approach);
+      assignments.push({ athleteId: athlete.athleteId, role: lane.role, target: approach });
+    }
+    const support = back.length === 3 ? [TEAM_TACTICS.pipe, ...cover] : cover;
+    return [...assignments, ...this.assignFormation(back, support, occupied)];
   }
 
   private planAttackCoverage(

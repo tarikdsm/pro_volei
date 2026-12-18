@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import {
   CONTACT,
+  COURT,
   DIRECT_PLAY,
   ATTACK_ZONES,
   PLAYER,
@@ -180,7 +181,11 @@ export class HumanController {
     if (context === 'attack') {
       this.ctl = 'attack';
       this.setControlled(plan.athlete);
-      this.aim.set(5.8, 0, plan.point.z * 0.55);
+      this.aim.set(
+        Math.abs(plan.point.x) > COURT.attackLine ? DIRECT_PLAY.pipeAim : 5.8,
+        0,
+        plan.point.z * 0.55,
+      );
       ctx.hooks.hint('Segure para cortar · mire no ar');
       return;
     }
@@ -239,6 +244,14 @@ export class HumanController {
       return quality;
     }
 
+    // A linha visível indica que a atleta firmou os pés a tempo de jogar pelo direcional.
+    // A ação no tempo certo refina o passe e viabiliza a defesa de uma cortada forte.
+    const plan = ctx.rally.plan;
+    if (plan?.isHuman && plan.recipient && plan.athlete === this.controlled) {
+      const routine =
+        this.ctl === 'set' || (this.ctl === 'receive' && (!hard || ctx.rally.lastKind === 'serve'));
+      if (routine) return humanContactQuality(DIRECT_PLAY.basicTiming, hard);
+    }
     const missProbability = hard ? 0.6 : medium ? 0.28 : 0;
     if (ctx.random.contact.chance(missProbability)) {
       return ctx.random.contact.chance(0.5) ? ctx.random.contact.range(0.02, 0.12) : -1;
@@ -325,7 +338,15 @@ export class HumanController {
             after.status === 'committed') &&
           request.contactInTicks <= Math.round(DIRECT_PLAY.jumpLead * FIXED_HZ)
         ) {
-          this.startJump(request.token, 'attack');
+          // No ataque do fundo, o pé inteiro deve sair do chão atrás da linha.
+          const depth = Math.abs(ctx.rally.plan?.point.x ?? 0);
+          if (
+            depth <= COURT.attackLine ||
+            (this.controlled &&
+              -this.controlled.pos.x > COURT.attackLine + DIRECT_PLAY.takeoffMargin)
+          ) {
+            this.startJump(request.token, 'attack');
+          }
         }
       } else if (actionStarted) this.startJump(request.token, request.context);
     }
@@ -604,14 +625,14 @@ export class HumanController {
       !plan.done
     ) {
       const selectedZone = attackLane(axis, this.chosenZone, target);
-      if (this.ctl === 'set') {
-        const front = ctx
-          .teamOf(TeamSide.HOME)
-          .frontRow()
-          .filter((a) => a !== this.controlled);
+      if (this.ctl === 'set' && (!plan.recipient || selectedZone !== this.chosenZone)) {
+        // A rota de aproximação se mantém estável mesmo que as atletas ainda estejam correndo.
+        const team = ctx.teamOf(TeamSide.HOME);
+        const front = team.frontRow().filter((a) => a !== this.controlled);
         const lane = ATTACK_ZONES[selectedZone];
-        plan.recipient = front.sort(
-          (a, b) => Math.abs(a.pos.z - lane) - Math.abs(b.pos.z - lane) || a.index - b.index,
+        const options = front.length === 2 && selectedZone === 1 ? team.backRow() : front;
+        plan.recipient = options.sort(
+          (a, b) => Math.abs(a.target.z - lane) - Math.abs(b.target.z - lane) || a.index - b.index,
         )[0];
       }
       if (selectedZone !== this.chosenZone) {

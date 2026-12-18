@@ -197,18 +197,24 @@ function doSet(
 
   const zoneIdx = plan.isHuman ? ctx.chosenZone : ctx.random.ai.pick([0, 1, 2]);
   const zoneZ = side === TeamSide.HOME ? ATTACK_ZONES[zoneIdx] : -ATTACK_ZONES[zoneIdx];
+  const selected = plan.isHuman && plan.recipient !== athlete ? plan.recipient : undefined;
+  const pipe =
+    selected &&
+    zoneIdx === 1 &&
+    team.frontRow().includes(athlete) &&
+    team.backRow().includes(selected);
   const attacker =
-    plan.isHuman &&
-    plan.recipient &&
-    plan.recipient !== athlete &&
-    team.frontRow().includes(plan.recipient)
-      ? plan.recipient
+    selected && (pipe || team.frontRow().includes(selected))
+      ? selected
       : team.nearestFrontRowTo(zoneZ, athlete);
   ctx.rally.plannedAttacker = attacker;
   ctx.rally.setterHold = null;
 
   const contact = new THREE.Vector3(
-    sideSign(side) * ctx.random.contact.range(0.8, 1.1),
+    sideSign(side) *
+      (pipe
+        ? ctx.random.contact.range(...DIRECT_PLAY.pipeDepth)
+        : ctx.random.contact.range(0.8, 1.1)),
     CONTACT.spike,
     clamp(zoneZ + ctx.random.contact.range(-0.3, 0.3) * (1 - q), -4.1, 4.1),
   );

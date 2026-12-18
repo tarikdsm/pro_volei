@@ -238,6 +238,8 @@ export const TEAM_TACTICS = {
     { role: 'receive-right', target: { x: -5.4, z: 2.8 } },
     { role: 'cover-deep', target: { x: -7.6, z: 0 } },
   ],
+  // Com levantadora na rede, a atacante do fundo parte de trás da linha de três metros.
+  pipe: { role: 'attack-center', target: { x: -4.35, z: 0 } },
   offenseTransition: [
     { role: 'attack-left', target: { x: -2.2, z: -3 } },
     { role: 'attack-center', target: { x: -1.8, z: 0 } },
@@ -439,6 +441,7 @@ export const DIRECT_PLAY = {
   stickiness: 0.065,
   distanceWeight: 0.014,
   passWindow: 0.5,
+  basicTiming: 0.3, // contato simples de quem chegou à marca, sem o bônus de tempo do botão
   platformRadius: 1.05,
   cursorRadius: 0.65,
   turnCos: Math.cos(Math.PI / 18), // ignora oscilação menor que 10º no analógico
@@ -459,6 +462,9 @@ export const DIRECT_PLAY = {
   deflection: { forward: 0.17, lateral: 0.5, rise: 0.15, maxSpeed: 9 },
   handHeight: 2.86,
   contactOffset: 0.365,
+  pipeDepth: [COURT.attackLine + 0.08, COURT.attackLine + 0.2],
+  pipeAim: 7.9,
+  takeoffMargin: 0.24, // a ponta do tênis ainda precisa estar atrás da linha
   attackTapTicks: 7,
   attackChargeTicks: 8,
   topspin: 5.8,

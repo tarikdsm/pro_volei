@@ -35,3 +35,41 @@ test('treino contínuo mostra o destino, aproxima por trás e registra a cortada
   await page.keyboard.up('ArrowRight');
   await expectNoBrowserProblems(errors, info);
 });
+
+test('o direcional sozinho troca a levantadora e escolhe a atacante, sem interromper o jogo', async ({
+  page,
+}, info) => {
+  const errors = collectBrowserProblems(page);
+  await page.goto('/?debug=1&tier=0&seed=10');
+  await page.getByRole('button', { name: 'JOGAR', exact: true }).click();
+  const waitForName = (phase: string, name: string) =>
+    page.waitForFunction(
+      ({ phase, name }) => {
+        const label = document.querySelector<HTMLElement>(
+          `#play-guide[data-phase="${phase}"]:not([hidden]) .recipient:not([hidden])`,
+        );
+        return label?.textContent?.includes(name);
+      },
+      { phase, name },
+      { timeout: 20_000 },
+    );
+  await waitForName('receive', 'TAINÁ');
+  await page.keyboard.down('ArrowLeft');
+  await waitForName('receive', 'ISABELA');
+  await page.keyboard.up('ArrowLeft');
+  const athlete = () =>
+    page.evaluate(() => {
+      const match = (window as unknown as { __match: import('../../src/game/Match').Match })
+        .__match;
+      return match.view.guidance().athlete;
+    });
+  await waitForName('set', '');
+  expect(await athlete()).toBe(2);
+  await page.keyboard.down('ArrowRight');
+  await waitForName('set', 'TAINÁ');
+  await page.keyboard.up('ArrowRight');
+  await page.locator('#play-guide[data-phase="attack"]').waitFor({ timeout: 20_000 });
+  expect(await athlete()).toBe(5);
+  expect((await readActionSnapshot(page)).lastTechnique).toBeNull();
+  await expectNoBrowserProblems(errors, info);
+});
