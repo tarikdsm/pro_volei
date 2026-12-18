@@ -4,7 +4,6 @@
 import * as THREE from 'three';
 import {
   makeJerseyTexture,
-  meshCastsShadow,
   type CharFactory,
   type CharAction,
   type CharLook,
@@ -119,7 +118,9 @@ export class RiggedCharacter implements CharVisual {
     this.poses = new PoseInterpolation(this.rig.skeleton.bones);
     this.phaseSeed = (look.number % 12) * 0.7;
 
-    this.jerseyMaterial = makeShirt(look.jersey, buildScale, this.heightScale);
+    const decal = options.decalTexture === undefined ? DEFAULT_DECAL : options.decalTexture;
+    const prints = decal ? { front: decal(look, 'front'), back: decal(look, 'back') } : undefined;
+    this.jerseyMaterial = makeShirt(look.jersey, buildScale, this.heightScale, prints);
     this.shortsMaterial = new THREE.MeshStandardMaterial({ color: look.shorts, roughness: 0.75 });
     const materials: Record<BodyRegion, THREE.MeshStandardMaterial> = {
       skin: makeFinish('skin', look.skin, buildScale, this.heightScale),
@@ -142,33 +143,13 @@ export class RiggedCharacter implements CharVisual {
       if (part.region === 'shoes') this.expression = mesh.morphTargetInfluences;
       // Bind com matriz identidade: os vértices já estão no espaço de mundo do rest pose.
       mesh.bind(this.rig.skeleton, new THREE.Matrix4());
-      // Ossos em movimento invalidam o bounding do rest pose; a atleta está sempre em quadro
-      // na câmera broadcast, então desligar o culling é mais barato que recalcular por frame.
+      // A caixa de repouso não cobre o alcance dos braços durante o salto.
       mesh.frustumCulled = false;
+      mesh.castShadow = true;
       this.body.add(mesh);
     }
 
-    const decal = options.decalTexture === undefined ? DEFAULT_DECAL : options.decalTexture;
-    if (decal) {
-      for (const face of ['front', 'back'] as const) {
-        const plane = new THREE.Mesh(
-          new THREE.PlaneGeometry(0.258, 0.246),
-          new THREE.MeshBasicMaterial({
-            map: decal(look, face),
-            transparent: true,
-            depthWrite: false,
-          }),
-        );
-        plane.position.set(0, -0.007, (face === 'front' ? 0.131 : -0.115) * buildScale);
-        if (face === 'back') plane.rotation.y = Math.PI;
-        this.rig.joints.chest.add(plane);
-      }
-    }
-
     this.root.add(this.body);
-    this.root.traverse((object) => {
-      if ((object as THREE.Mesh).isMesh) object.castShadow = meshCastsShadow(object as THREE.Mesh);
-    });
 
     // Ordem YXZ nas cadeias de IK: o solver devolve Ry(yaw)·Rx(pitch).
     for (const joint of ['upperArmL', 'upperArmR'] as const) {

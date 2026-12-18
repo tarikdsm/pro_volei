@@ -23,6 +23,28 @@ describe('RiggedCharacter', () => {
     expect(skinned).toBe(5);
   });
 
+  it('estampa duas faces na camisa deformável sem planos flutuantes ou chamadas extras', () => {
+    const textures: THREE.Texture[] = [];
+    const released: THREE.Texture[] = [];
+    const athlete = new RiggedCharacter(LOOK, {
+      decalTexture: () => {
+        const print = new THREE.Texture();
+        print.addEventListener('dispose', () => released.push(print));
+        textures.push(print);
+        return print;
+      },
+    });
+    const surfaces: THREE.Mesh[] = [];
+    athlete.root.traverse((object) => {
+      if (object instanceof THREE.Mesh) surfaces.push(object);
+    });
+    expect(surfaces).toHaveLength(5);
+    expect(surfaces.every((surface) => surface instanceof THREE.SkinnedMesh)).toBe(true);
+    expect(textures).toHaveLength(2);
+    for (const surface of surfaces) (surface.material as THREE.Material).dispose();
+    expect(released).toEqual(textures);
+  });
+
   it('cumpre o contrato CharVisual: ações, update determinístico e presentJump', () => {
     const a = new RiggedCharacter(LOOK, { decalTexture: null });
     const b = new RiggedCharacter(LOOK, { decalTexture: null });

@@ -23,7 +23,7 @@ const RIM = 0xdcefff;
 const ACCENT = 0xfce555;
 const WHITE = 0xffffff;
 
-function torso({ skin, jersey, shoes }: Surfaces): void {
+function torso({ skin, jersey }: Surfaces): void {
   // A gola e o recorte lateral acompanham o tórax. A barra fica presa ao quadril.
   jersey.loft(
     'chest',
@@ -35,16 +35,17 @@ function torso({ skin, jersey, shoes }: Surfaces): void {
       [-0.107, 0.156, 0.104, 0, 0xe2ebff, ['spine', 'chest', 0.6]],
       [-0.056, 0.174, 0.112, 0.005, WHITE],
       [0.011, 0.182, 0.119, 0.009],
-      [0.079, 0.203, 0.111, 0.004],
-      [0.133, 0.218, 0.096, 0],
-      [0.163, 0.142, 0.077, 0],
-      [0.171, 0.063, 0.06],
+      [0.079, 0.202, 0.109, 0.004],
+      [0.134, 0.216, 0.092, 0],
+      [0.157, 0.137, 0.082],
+      [0.168, 0.078, 0.073],
+      [0.174, 0.045, 0.052],
     ],
     16,
     {
       shape(p, c, i, s, f) {
-        if (i > 7) p.y -= 0.026 * Math.abs(s);
-        if (i >= 9) p.y -= 0.032 * Math.max(0, f);
+        if (i > 7) p.y -= Math.max(0, 0.026 - 0.008 * (i - 8)) * Math.abs(s);
+        if (i >= 8) p.y -= 0.041 * Math.max(0, f) ** 2;
         if (Math.abs(s) > 0.94 && i < 8) c.multiplyScalar(0.44);
         if (i > 5 && Math.abs(s) > 0.65 && Math.abs(s) < 0.93) c.multiplyScalar(1.34);
         if (i < 3) p.y += f * 0.007;
@@ -60,21 +61,6 @@ function torso({ skin, jersey, shoes }: Surfaces): void {
       [0.103, 0.057, 0.059, 0.005, 0xe6c8b8, 'head'],
     ],
     10,
-  );
-  shoes.loft(
-    'chest',
-    [
-      [0.153, 0.089, 0.093, 0, RIM],
-      [0.164, 0.087, 0.088, 0, WHITE],
-      [0.169, 0.068, 0.068, 0, RIM],
-    ],
-    12,
-    {
-      shape(p, _c, _i, _s, f) {
-        p.y -= Math.max(0, f) * 0.036;
-        p.z += Math.max(0, f) * 0.024;
-      },
-    },
   );
 }
 
