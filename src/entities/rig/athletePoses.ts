@@ -226,6 +226,18 @@ export function poseFor(
       p.rElX = 0;
       break;
     }
+    case 'serveReady': {
+      p.torsoPitch = 0.056;
+      p.torsoYaw = -0.15;
+      p.headPitch = -0.1;
+      p.lShX = 0.66;
+      p.lShZ = 0.34;
+      p.lElX = -0.97;
+      p.rShX = -0.25;
+      p.rShZ = -0.18;
+      p.rElX = -0.36;
+      break;
+    }
     case 'serveToss': {
       // lançamento com carga nas pernas (anticipação do saque por cima)
       const k = ease01(t * 4);
@@ -235,14 +247,16 @@ export function poseFor(
       p.knees = -0.2 - 0.3 * load;
       p.lShX = 2.6 * k; // braço esquerdo lança a bola
       p.lElX = -0.2;
-      p.rShX = -1.9 * k; // direito armado atrás
-      p.rElX = -1.1 * k;
+      p.rShX = 2.4 * k; // direito armado atrás
+      p.rShZ = -0.83 * k;
+      p.rElX = -1.65 * k;
       break;
     }
     case 'serveHit': {
       const k = ease01(t * 9);
       p.torsoPitch = 0.3 * k;
-      p.rShX = -1.9 + 3.2 * k;
+      p.rShX = 2.91 - 1.75 * phase(t, 0.086, 0.31);
+      p.rShZ = 0.01;
       p.rElX = -0.1;
       p.lShX = 0.9 - 0.5 * k;
       break;
@@ -251,7 +265,7 @@ export function poseFor(
       // saque por baixo: corpo curvado, braço direito pêndulo de trás para frente,
       // mão esquerda apresenta a bola à frente
       const wind = ease01(phase(t, 0, 0.3) * 1.5);
-      const swing = easeOutBack(phase(t, 0.3, 0.55), 1.2);
+      const swing = easeOutBack(phase(t, 0.3, 0.48), 1.2);
       p.torsoPitch = 0.35 - 0.18 * swing;
       p.hips = 0.35;
       p.knees = -0.5 + 0.15 * swing;

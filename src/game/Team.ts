@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { contactShadow } from '../entities/contactShadow';
 import {
   CharAction,
   CharLook,
@@ -203,17 +204,9 @@ export class Team {
     // A simulação headless injeta uma fábrica sem visual e não deve alocar geometria/material.
     groundShadowsEnabled = makeChar === undefined,
   ) {
-    this.groundShadows = groundShadowsEnabled
-      ? new THREE.InstancedMesh(
-          new THREE.CircleGeometry(0.34, 16),
-          new THREE.MeshBasicMaterial({
-            color: 0x02060b,
-            transparent: true,
-            opacity: 0.24,
-            depthWrite: false,
-          }),
-          6,
-        )
+    const shadow = groundShadowsEnabled ? contactShadow(0.54, 0.45) : null;
+    this.groundShadows = shadow
+      ? new THREE.InstancedMesh(shadow.geometry, shadow.material, 6)
       : null;
     if (this.groundShadows) {
       this.groundShadows.name = 'athlete-ground-shadows';

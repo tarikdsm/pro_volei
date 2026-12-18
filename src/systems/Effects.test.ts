@@ -153,3 +153,22 @@ describe('Effects — glyph procedural de timing', () => {
     );
   });
 });
+
+it('orienta o pulso pela saída da bola, congela em pausa e recolhe ao expirar', () => {
+  const fx = new Effects();
+  const origin = new THREE.Vector3(-1, 3, 2);
+  const velocity = new THREE.Vector3(17, -4, 1);
+  fx.impact.trigger(origin, velocity);
+  const { mesh } = fx.impact;
+  expect(mesh.visible).toBe(true);
+  expect(mesh.position.equals(origin)).toBe(true);
+  const axis = new THREE.Vector3(0, 0, 1).applyQuaternion(mesh.quaternion);
+  expect(axis.dot(velocity.clone().normalize())).toBeCloseTo(1, 6);
+  const scale = mesh.scale.x;
+  fx.update(0);
+  expect(mesh.scale.x).toBe(scale);
+  fx.update(0.08);
+  expect(mesh.scale.x).toBeGreaterThan(scale);
+  fx.update(0.12);
+  expect(mesh.visible).toBe(false);
+});

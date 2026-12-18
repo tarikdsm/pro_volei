@@ -81,6 +81,7 @@ export class MatchView {
     const flightRisk = cross?.kind === 'net' ? 'net' : blocked ? 'block' : 'open';
     return {
       mode,
+      serveTarget: mode === 'serve' ? { x: aim.x, y: 0.04, z: aim.z } : undefined,
       token: valid?.planId,
       athlete: this.human.controlSnapshot().athleteId,
       charge: action.charge,

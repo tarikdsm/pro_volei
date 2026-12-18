@@ -59,7 +59,7 @@ export class PlayGuide {
 
   update(frame: CameraFrame, guide: Guide, visible: boolean): void {
     const { mode, attack, recipient, token } = guide;
-    const active = visible && mode !== 'none' && mode !== 'serve' && token !== undefined;
+    const active = visible && mode !== 'none' && (guide.serveTarget || token !== undefined);
     this.root.hidden = !active;
     if (!active) return;
 
@@ -72,9 +72,19 @@ export class PlayGuide {
     this.root.dataset.phase = mode;
     this.root.dataset.risk = risk;
     this.root.classList.toggle('focus', focus);
-    this.target.hidden = !attack;
+    this.target.hidden = !attack && !guide.serveTarget;
     this.label.hidden = !recipient;
     const origin = frame.controlled;
+    this.meter.hidden = mode === 'serve';
+    if (mode === 'serve') {
+      this.line.setAttribute('d', '');
+      this.wall.setAttribute('d', '');
+      if (guide.serveTarget) {
+        const where = this.project(guide.serveTarget);
+        this.place(this.target, where.x, where.y);
+      }
+      return;
+    }
     if (attack) {
       this.drawShot(attack);
     } else if (recipient && origin) {
@@ -154,7 +164,8 @@ export class PlayGuide {
       const top = DIRECT_PLAY.handHeight + player.y * BLOCK.jumpReachFactor;
       const a = this.project({ x: 0, y: top, z: player.z - DIRECT_PLAY.handSpan });
       const b = this.project({ x: 0, y: top, z: player.z + DIRECT_PLAY.handSpan });
-      wall += `M${a.x} ${a.y + 9} v-9 H${b.x} v9 `;
+      // Colchetes curtos deixam a bola visível mesmo alinhada com as mãos.
+      wall += `M${a.x} ${a.y + 9} v-9 h8 M${b.x} ${b.y + 9} v-9 h-8 `;
     }
     this.wall.setAttribute('d', wall);
   }

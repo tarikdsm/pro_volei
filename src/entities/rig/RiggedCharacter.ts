@@ -21,6 +21,7 @@ import { solveTwoBoneIK } from './TwoBoneIK';
 const ARM_LOCK_ACTIONS: ReadonlySet<CharAction> = new Set([
   'spikeWindup',
   'spikeHit',
+  'serveReady',
   'serveToss',
   'serveHit',
   'block',
@@ -301,7 +302,12 @@ export class RiggedCharacter implements CharVisual {
     const armRZ = armIK ? mix(p.rShZ, 0, aw) : p.rShZ;
     const elbowL = armIK ? mix(p.lElX, armIK.left.midFlex, aw) : p.lElX;
     const elbowR = armIK ? mix(p.rElX, armIK.right.midFlex, aw) : p.rElX;
-    const rightDamp = swinging ? 1 - Math.exp(-(24 + 68 * reach) * dt) : l;
+    const rightDamp =
+      this.action === 'serveHit'
+        ? 1 - Math.exp(-56 * dt)
+        : swinging
+          ? 1 - Math.exp(-(24 + 68 * reach) * dt)
+          : l;
     j.upperArmL.rotation.x += (armLX - j.upperArmL.rotation.x) * l;
     j.upperArmR.rotation.x += (armRX - j.upperArmR.rotation.x) * rightDamp;
     j.upperArmL.rotation.y += (armLY - j.upperArmL.rotation.y) * l;

@@ -1,5 +1,4 @@
-import { POINT_TIMING } from '../core/constants';
-import { TeamSide } from '../core/constants';
+import { POINT_TIMING, TeamSide } from '../core/constants';
 import { normalizeHudScale, reduceHint, type HintState, type HudScale } from './HudPreferences';
 
 // Feedback visual da escolha transitória de levantamento. A direção agora vem do InputFrame;
@@ -20,6 +19,8 @@ export class HUD {
   private fpsEl!: HTMLElement;
   private lastFpsText = '';
   private bannerTimer = 0;
+  private speedTimer = 0;
+  private speedEl: HTMLElement;
   private hintState: HintState = { text: '', remaining: 0 };
   private captionState: HintState = { text: '', remaining: 0 };
 
@@ -30,6 +31,7 @@ export class HUD {
     this.root = document.createElement('div');
     this.root.id = 'hud';
     this.root.innerHTML = `
+      <div id="shot-speed" hidden><span></span><strong></strong> km/h</div>
       <div id="fps" aria-hidden="true"></div>
       <div id="scoreboard">
         <div class="team home"><span class="name">VOCÊ</span><span class="serve-dot" id="serve-home">●</span></div>
@@ -54,10 +56,18 @@ export class HUD {
     this.meterFill = this.root.querySelector('#meter-fill')!;
     this.zonesEl = this.root.querySelector('#zones')!;
     this.fpsEl = this.root.querySelector('#fps')!;
+    this.speedEl = this.root.querySelector('#shot-speed')!;
   }
 
   show(visible: boolean): void {
     this.root.style.display = visible ? 'block' : 'none';
+  }
+
+  showSpeed(kind: 'serve' | 'spike', speed: number): void {
+    this.speedEl.querySelector('span')!.textContent = kind === 'serve' ? 'SAQUE' : 'ATAQUE';
+    this.speedEl.querySelector('strong')!.textContent = String(Math.round(speed * 3.6));
+    this.speedEl.hidden = false;
+    this.speedTimer = 1.28;
   }
 
   setScale(scale: HudScale): void {
@@ -147,6 +157,10 @@ export class HUD {
   }
 
   update(dt: number): void {
+    if (this.speedTimer > 0) {
+      this.speedTimer -= dt;
+      if (this.speedTimer <= 0) this.speedEl.hidden = true;
+    }
     if (this.bannerTimer > 0) {
       this.bannerTimer -= dt;
       if (this.bannerTimer <= 0) {

@@ -362,6 +362,10 @@ const match = new Match(
       }
     },
     slowMo,
+    strike: (kind, origin, velocity) => {
+      hud.showSpeed(kind, velocity.length());
+      if (effectiveAccessibility.motionProfile === 'full') effects.impact.trigger(origin, velocity);
+    },
     matchEnd: (homeWon, stats, scoreline) => {
       // fim da partida: trava o estado em 'ended' para o Escape não abrir a pausa
       // sobre a tela de vitória (sobrescreveria o innerHTML e travaria a UI).

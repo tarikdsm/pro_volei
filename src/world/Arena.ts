@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { COLORS, COURT } from '../core/constants';
+import { stadiumLights } from './Stadium';
 
 // Ginásio: arquibancadas em 4 lados, iluminação de arena, placar suspenso, banners.
 export class Arena {
@@ -37,17 +38,17 @@ export class Arena {
       accent: number;
     }>,
   ): void {
-    this.stepsMaterial.color.setHex(palette.steps);
-    this.facesMaterial.color.setHex(palette.faces);
+    this.stepsMaterial.color.setHex(palette.steps).multiplyScalar(0.42);
+    this.facesMaterial.color.setHex(palette.faces).multiplyScalar(0.38);
     this.wallMaterial.color.setHex(palette.wall);
     this.ceilingMaterial.color.setHex(palette.ceiling);
-    this.accentMaterial.color.setHex(palette.accent);
+    this.accentMaterial.color.setHex(palette.accent).multiplyScalar(0.26);
   }
 
   // Arquibancadas: degraus de concreto; guarda posições p/ a torcida instanciada
   private buildStands(): void {
-    const rows = 12;
-    const stepH = 0.55,
+    const rows = 11;
+    const stepH = 0.422,
       stepD = 0.9;
     const startDist = { long: COURT.halfWidth + 6.2, short: COURT.halfLength + 6.5 };
     this.stepsMaterial = new THREE.MeshStandardMaterial({
@@ -129,50 +130,21 @@ export class Arena {
     ceil.position.y = 21.9;
     this.group.add(ceil);
 
-    // banners de publicidade ao redor da quadra
-    const bannerTexts = ['PRÓ VOLEI', '★ SUPER LIGA ★', 'PONTO! SETS! GLÓRIA!', 'BEACH & INDOOR'];
-    const bannerCanvas = document.createElement('canvas');
-    bannerCanvas.width = 1024;
-    bannerCanvas.height = 64;
-    const bc = bannerCanvas.getContext('2d')!;
-    bc.fillStyle = '#10161f';
-    bc.fillRect(0, 0, 1024, 64);
-    bc.font = 'bold 34px Arial';
-    bc.textBaseline = 'middle';
-    let bx = 20;
-    for (let i = 0; i < 6; i++) {
-      const t = bannerTexts[i % bannerTexts.length];
-      bc.fillStyle = ['#4fc3f7', '#ffd54f', '#ff8a65', '#aed581'][i % 4];
-      bc.fillText(t, bx, 34);
-      bx += bc.measureText(t).width + 90;
-    }
-    const bannerTex = new THREE.CanvasTexture(bannerCanvas);
-    bannerTex.wrapS = THREE.RepeatWrapping;
-    const bannerMat = new THREE.MeshBasicMaterial({ map: bannerTex });
-    for (const sz of [-1, 1]) {
-      const b = new THREE.Mesh(new THREE.PlaneGeometry(28, 0.85), bannerMat);
-      b.position.set(0, 0.45, sz * (COURT.halfWidth + 5.9));
-      if (sz > 0) b.rotation.y = Math.PI;
-      this.group.add(b);
-    }
-    for (const sx of [-1, 1]) {
-      const b = new THREE.Mesh(new THREE.PlaneGeometry(20, 0.85), bannerMat);
-      b.position.set(sx * (COURT.halfLength + 6.2), 0.45, 0);
-      b.rotation.y = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
-      this.group.add(b);
-    }
+    stadiumLights(this.group, this.lowSpec);
   }
 
   private buildLights(): void {
     // luz ambiente + hemisférica de ginásio
-    this.group.add(new THREE.AmbientLight(0xffffff, 0.45));
-    const hemi = new THREE.HemisphereLight(0xcfe8ff, 0x25333f, 0.5);
+    this.group.add(new THREE.AmbientLight(0xfcf4f0, 0.16));
+    const hemi = new THREE.HemisphereLight(0xb2d5ff, 0x73533f, 0.52);
     this.group.add(hemi);
 
     // principal com sombras
-    const key = new THREE.DirectionalLight(0xfff4e0, 1.9);
+    const key = new THREE.DirectionalLight(0xffe5c6, 1.78);
     this.keyLight = key;
-    key.position.set(12, 24, 10);
+    key.position.set(10, 23, 7);
+    key.shadow.radius = 2.6;
+    key.shadow.normalBias = 0.02;
     key.castShadow = true;
     const shadowRes = this.lowSpec ? 1024 : 2048;
     key.shadow.mapSize.set(shadowRes, shadowRes);
@@ -184,30 +156,14 @@ export class Arena {
     key.shadow.bias = -0.0005;
     this.group.add(key);
 
-    const fill = new THREE.DirectionalLight(0xd6e8ff, 0.5);
+    const fill = new THREE.DirectionalLight(0xc6e7ff, 0.69);
     fill.position.set(-14, 18, -12);
     this.group.add(fill);
 
     // contra-luz fria (rim) sem sombra: recorta as atletas do fundo, estilo transmissão.
-    const rim = new THREE.DirectionalLight(0x9fd8d2, 0.35);
-    rim.position.set(0, 14, -20);
+    const rim = new THREE.DirectionalLight(0x7bcaff, 1.15);
+    rim.position.set(16, 5, -17);
     this.group.add(rim);
-
-    // refletores decorativos no teto
-    const spotGeo = new THREE.CylinderGeometry(0.4, 0.55, 0.5, 12);
-    const spotMat = new THREE.MeshStandardMaterial({ color: 0x222a33, roughness: 0.5 });
-    const glowMat = new THREE.MeshBasicMaterial({ color: 0xfff6d8 });
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      const rig = new THREE.Group();
-      const body = new THREE.Mesh(spotGeo, spotMat);
-      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.38, 12), glowMat);
-      lens.rotation.x = Math.PI / 2;
-      lens.position.y = -0.26;
-      rig.add(body, lens);
-      rig.position.set(Math.cos(a) * 14, 20.5, Math.sin(a) * 14);
-      this.group.add(rig);
-    }
   }
 
   // Placar 3D suspenso no centro — atualizado via canvas
@@ -272,17 +228,14 @@ export class Arena {
   }
 
   private buildAmbience(): void {
-    // tapetes de proteção coloridos nos cantos da zona livre (detalhe visual)
     this.accentMaterial = new THREE.MeshStandardMaterial({
       color: COLORS.bannerWall,
-      roughness: 0.95,
+      roughness: 0.85,
     });
-    for (const sx of [-1, 1])
-      for (const sz of [-1, 1]) {
-        const pad = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), this.accentMaterial);
-        pad.rotation.x = -Math.PI / 2;
-        pad.position.set(sx * (COURT.halfLength + 3.4), 0.001, sz * (COURT.halfWidth + 3.2));
-        this.group.add(pad);
-      }
+    const deck = new THREE.Mesh(new THREE.PlaneGeometry(54, 45), this.accentMaterial);
+    deck.rotation.x = -Math.PI / 2;
+    deck.position.y = -0.04;
+    deck.receiveShadow = true;
+    this.group.add(deck);
   }
 }

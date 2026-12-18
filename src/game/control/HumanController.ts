@@ -618,6 +618,7 @@ export class HumanController {
     }
 
     if (this.ctl === 'serve' && this.controlled) {
+      this.controlled.act('serveReady', 0.1);
       this.aim.x = clamp(
         target?.x ?? this.aim.x + axis.x * dt * DIRECT_PLAY.serveAimRate,
         1.2,

@@ -327,6 +327,7 @@ function doSpike(
     v0 = ballisticDrive(plan.point.clone(), target, clamp(dist / speed, 0.34, 0.85)).v0;
   }
   ctx.ball.launch(plan.point.clone(), v0, gravity);
+  if (plan.isHuman) ctx.hooks.strike?.('spike', plan.point, v0);
   emitContact(ctx, plan, 'spike', q, target);
   ctx.hooks.effects.showAim(null);
 

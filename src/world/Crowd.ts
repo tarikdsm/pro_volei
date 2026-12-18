@@ -150,7 +150,7 @@ function buildBodyGeometry(): THREE.BufferGeometry {
     const y = position.getY(i);
     const arm = Math.abs(position.getX(i)) > 0.165 && y < 0.45;
     arms.push(arm ? Math.max(0, (0.55 - y) * 2.74) : 0);
-    const light = y < 0.15 ? 0.18 : 0.8;
+    const light = y < 0.15 ? 0.08 : 0.39;
     colors.push(light * 0.64, light * 0.85, light * 1.32);
   }
   geometry.setAttribute('aArm', new THREE.Float32BufferAttribute(arms, 1));
@@ -164,7 +164,7 @@ function buildHeadGeometry(): THREE.BufferGeometry {
   const colors: number[] = [];
   for (let i = 0; i < position.count; i++) {
     const hair = position.getY(i) > 0.71 || position.getZ(i) < -0.028;
-    colors.push(...(hair ? [0.065, 0.089, 0.18] : [0.33, 0.4, 0.56]));
+    colors.push(...(hair ? [0.065, 0.089, 0.18] : [0.23, 0.28, 0.38]));
   }
   head.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   head.setAttribute('aArm', new THREE.Float32BufferAttribute(new Float32Array(position.count), 1));

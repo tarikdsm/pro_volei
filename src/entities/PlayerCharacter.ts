@@ -18,6 +18,7 @@ export type CharAction =
   | 'spikeWindup'
   | 'spikeHit'
   | 'block'
+  | 'serveReady'
   | 'serveToss'
   | 'serveHit'
   | 'serveUnderhand'

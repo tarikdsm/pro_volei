@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { GRAVITY, BALL_RADIUS, COURT, TRAIL_MAX_POINTS } from '../core/constants';
 import { positionAt, timeToHeight, lerpAngle } from '../core/math3d';
+import { contactShadow } from './contactShadow';
+import { BallWake } from './BallWake';
 import { TrailBuffer } from './TrailBuffer';
 import type { MatchBallPort } from '../game/simulation/BallSimulationPort';
 import { stepBallPhysics } from '../game/simulation/BallPhysics';
@@ -10,7 +12,7 @@ export class Ball implements MatchBallPort {
   group = new THREE.Group();
   mesh: THREE.Mesh;
   private shadow: THREE.Mesh;
-  private trail: THREE.Line;
+  private readonly wake = new BallWake();
   private trailPts = new TrailBuffer(TRAIL_MAX_POINTS);
 
   pos = new THREE.Vector3(0, 1, 0);
@@ -28,45 +30,23 @@ export class Ball implements MatchBallPort {
   constructor() {
     const tex = makeBallTexture();
     this.mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(BALL_RADIUS, 20, 14),
-      new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45 }),
+      new THREE.SphereGeometry(BALL_RADIUS, 36, 24),
+      new THREE.MeshStandardMaterial({
+        map: tex,
+        roughness: 0.39,
+        emissive: 0x412307,
+        emissiveIntensity: 0.31,
+      }),
     );
     this.mesh.castShadow = true;
     this.group.add(this.mesh);
 
-    // sombra "blob" no chão (mais legível p/ gameplay que sombra real)
-    this.shadow = new THREE.Mesh(
-      new THREE.CircleGeometry(BALL_RADIUS * 1.4, 16),
-      new THREE.MeshBasicMaterial({
-        color: 0x000000,
-        transparent: true,
-        opacity: 0.35,
-        depthWrite: false,
-      }),
-    );
+    const shadow = contactShadow(BALL_RADIUS * 1.9, 0.56);
+    this.shadow = new THREE.Mesh(shadow.geometry, shadow.material);
     this.shadow.rotation.x = -Math.PI / 2;
     this.group.add(this.shadow);
 
-    // rastro
-    const trailGeo = new THREE.BufferGeometry();
-    trailGeo.setAttribute(
-      'position',
-      new THREE.BufferAttribute(new Float32Array(TRAIL_MAX_POINTS * 3), 3),
-    );
-    const colors = new Float32Array(TRAIL_MAX_POINTS * 3);
-    trailGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    this.trail = new THREE.Line(
-      trailGeo,
-      new THREE.LineBasicMaterial({
-        vertexColors: true,
-        transparent: true,
-        opacity: 0.85,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      }),
-    );
-    this.trail.frustumCulled = false;
-    this.group.add(this.trail);
+    this.group.add(this.wake.mesh);
     this.syncVisualSnapshots();
   }
 
@@ -86,6 +66,7 @@ export class Ball implements MatchBallPort {
     this.inFlight = false;
     this.pos.copy(p);
     this.vel.set(0, 0, 0);
+    this.trailPts.clear();
     this.syncVisualSnapshots();
   }
 
@@ -104,22 +85,6 @@ export class Ball implements MatchBallPort {
     } else if (this.trailPts.length) {
       this.trailPts.shift();
     }
-  }
-
-  private updateTrailGeometry(): void {
-    const posAttr = this.trail.geometry.attributes.position as THREE.BufferAttribute;
-    const colAttr = this.trail.geometry.attributes.color as THREE.BufferAttribute;
-    const n = this.trailPts.length;
-    for (let i = 0; i < TRAIL_MAX_POINTS; i++) {
-      // A ponta acompanha a bola apresentada, nunca o estado lógico um tick à frente.
-      const p = n > 0 && i < n - 1 ? this.trailPts.at(i) : this.presentedPos;
-      posAttr.setXYZ(i, p.x, p.y, p.z);
-      const a = n > 1 ? i / (n - 1) : 0;
-      colAttr.setXYZ(i, a * 1.0, a * 0.85, a * 0.3);
-    }
-    posAttr.needsUpdate = true;
-    colAttr.needsUpdate = true;
-    this.trail.geometry.setDrawRange(0, Math.max(2, n));
   }
 
   beginFixedStep(): void {
@@ -145,7 +110,7 @@ export class Ball implements MatchBallPort {
     this.shadow.visible = inArea && this.presentedPos.y > 0.05;
     const scale = Math.max(0.4, 1.6 - this.presentedPos.y * 0.12);
     this.shadow.scale.set(scale, scale, 1);
-    this.updateTrailGeometry();
+    this.wake.update(this.trailPts, this.presentedPos, this.vel, this.gravity);
     return this.presentedPos;
   }
 
@@ -175,28 +140,35 @@ export class Ball implements MatchBallPort {
   }
 }
 
+/** Gomos curvos em espiral. A textura atravessa a costura da esfera sem emenda vertical. */
 function makeBallTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 128;
+  const w = (canvas.width = 512);
+  const h = (canvas.height = 256);
   const c = canvas.getContext('2d')!;
-  // padrão clássico azul/amarelo/branco em faixas
-  const bands = ['#ffffff', '#ffd500', '#0057b8', '#ffffff', '#ffd500', '#0057b8'];
-  const bw = 256 / bands.length;
-  for (let i = 0; i < bands.length; i++) {
-    c.fillStyle = bands[i];
-    c.fillRect(i * bw, 0, bw + 1, 128);
-  }
-  // costuras
-  c.strokeStyle = 'rgba(0,0,0,0.25)';
-  c.lineWidth = 2;
-  for (let i = 1; i < bands.length; i++) {
+  c.fillStyle = '#ffde20';
+  c.fillRect(0, 0, w, h);
+  const stripe = w / 9;
+  const colors = ['#ffe31f', '#ffc80e', '#0e42bf'];
+  const edge = (u: number, t: number) =>
+    u * stripe + 62 * Math.cos(t * Math.PI) + 17 * Math.sin(t * 2 * Math.PI);
+  for (let i = -3; i < 13; i++) {
     c.beginPath();
-    c.moveTo(i * bw, 0);
-    c.lineTo(i * bw, 128);
+    c.moveTo(edge(i, 0), 0);
+    for (let y = 0; y <= h; y += 4) c.lineTo(edge(i, y / h), y);
+    for (let y = h; y >= 0; y -= 4) c.lineTo(edge(i + 1, y / h), y);
+    c.closePath();
+    c.fillStyle = colors[(i + 9) % 3];
+    c.fill();
+    c.strokeStyle = '#0e276490';
+    c.lineWidth = 2.4;
     c.stroke();
   }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  return tex;
+  c.fillStyle = '#ffffff40';
+  for (let y = 2; y < h; y += 5) for (let x = 2; x < w; x += 5) c.fillRect(x, y, 1.5, 1.5);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.anisotropy = 4;
+  return texture;
 }

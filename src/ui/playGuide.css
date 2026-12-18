@@ -107,7 +107,7 @@
   width: var(--progress);
   background: var(--read-color);
 }
-#hud:has(#play-guide:not([hidden])) #hint {
+#hud:has(#play-guide:not([hidden]):not([data-phase='serve'])) #hint {
   visibility: hidden;
 }
 #play-guide.focus {
@@ -137,5 +137,49 @@ body[data-match-mode='practice'] #score-sets::after {
   }
   #play-guide .track i {
     height: 12px;
+  }
+}
+
+#play-guide[data-phase='serve'] {
+  --read-color: #fcf558;
+}
+#play-guide .target::after {
+  content: '';
+  position: absolute;
+  inset: 37%;
+  background: var(--read-color);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #061028;
+}
+
+#shot-speed {
+  position: absolute;
+  right: max(20px, env(safe-area-inset-right));
+  top: max(22px, env(safe-area-inset-top));
+  color: white;
+  background: linear-gradient(100deg, #0c3785f2, #061328ed);
+  border-left: 4px solid #ffc82a;
+  border-radius: 4px;
+  padding: 6px 15px;
+  font-weight: 700;
+  font-size: clamp(11px, 1.7vh, 18px);
+  transform: skew(-5deg);
+  font-variant-numeric: tabular-nums;
+}
+#shot-speed strong {
+  font-size: 2em;
+  line-height: 1;
+}
+#shot-speed span {
+  display: block;
+  letter-spacing: 0.15em;
+  font-size: 0.76em;
+  color: #ffe456;
+}
+@media (max-height: 500px) {
+  #shot-speed {
+    right: max(9px, env(safe-area-inset-right));
+    top: max(9px, env(safe-area-inset-top));
+    padding: 4px 8px;
   }
 }

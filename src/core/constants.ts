@@ -139,15 +139,20 @@ export const SERVE_TUNING = {
   perfectLo: 0.72, // início da zona verde (saque perfeito)
   perfectHi: 0.92, // fim da zona verde (acima arrisca sair longo)
   chargeRate: 1.05, // velocidade de carga/descarga do medidor por s
+  tossSeconds: 0.42,
+  ballForward: 0.48,
+  ballLeft: 0.37,
+  ballHeight: 1.28,
+  contactForward: 0.25,
+  contactRight: 0.16,
   clearanceHi: 1.3, // folga sobre a rede com força mínima (flutuante)
   clearanceLo: 0.16, // folga sobre a rede com força máxima (raspando a fita)
   clearanceJitter: [0.92, 1.08] as const, // ruído multiplicativo da folga
   perfectPower: 0.95, // potência aplicada num saque perfeito
 } as const;
 
-// Limiar VISUAL do saque por baixo (Fase 8): carga do medidor abaixo disso usa a animação
-// de saque por baixo. Só apresentação — trajetória e resultado não mudam.
-export const SERVE_UNDERHAND_VISUAL_POWER = 0.4;
+// Abaixo deste limiar o saque humano usa um lançamento baixo e contato abaixo do ombro.
+export const SERVE_UNDERHAND_POWER = 0.4;
 
 /**
  * Realização física do saque estratégico. O orçamento é invariável: seis draws de `contact`

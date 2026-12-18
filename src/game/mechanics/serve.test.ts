@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { DIFFICULTIES, TeamSide } from '../../core/constants';
+import { CONTACT, DIFFICULTIES, SERVE_SPOT, SERVE_TUNING, TeamSide } from '../../core/constants';
 import { RandomHub } from '../../core/random';
 import { SequenceRandom } from '../../core/random/testing/SequenceRandom';
 import { RallyState } from '../RallyState';
@@ -13,7 +13,8 @@ import type {
 } from '../strategy/StrategicServeSystem';
 import type { MechanicsCtx } from './context';
 import * as serveMechanics from './serve';
-import { performServe, performStrategicServe } from './serve';
+import { positionAt } from '../../core/math3d';
+import { humanToss, performServe, performStrategicServe } from './serve';
 
 function makeCtx(aiValues: readonly number[], contactValues: readonly number[]) {
   const ai = SequenceRandom.fromFloats(aiValues);
@@ -474,6 +475,17 @@ describe('performStrategicServe - protocolo e realização física', () => {
 });
 
 describe('performServe - regressão humana', () => {
+  it.each([true, false])(
+    'leva a bola da mão esquerda ao contato correto (por baixo = %s)',
+    (underhand) => {
+      const { start, v0, time } = humanToss(SERVE_SPOT, underhand);
+      const p = positionAt(start, v0, time, new THREE.Vector3());
+      expect(start.z).toBeLessThan(SERVE_SPOT.z);
+      expect(p.z).toBeGreaterThan(SERVE_SPOT.z);
+      expect(p.x).toBeCloseTo(SERVE_SPOT.x + SERVE_TUNING.contactForward);
+      expect(p.y).toBeCloseTo(underhand ? CONTACT.pass : CONTACT.serve);
+    },
+  );
   it('preserva toss, hit e finalização sem consumir RNG', () => {
     const sample = makeCtx([0.4], [0.6]);
     const target = new THREE.Vector3(6.4, 0, -1.3);

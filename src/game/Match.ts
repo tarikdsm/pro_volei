@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Ball } from '../entities/Ball';
+import { serveStart } from './mechanics/serve';
 import { Team, Athlete, type TeamFactory } from './Team';
 import { camModeForTouch } from './camera/CameraMode';
 import {
@@ -365,12 +366,14 @@ export class Match {
       team: this.teamOf(otherSide(this.servingTeam)),
       phase: 'recompose',
     });
+    const humanServes = this.isHumanSide(this.servingTeam);
     this.ball.hold(
-      new THREE.Vector3(spot.x + sideSign(otherSide(this.servingTeam)) * 0.25, 1.15, spot.z),
+      humanServes
+        ? serveStart(spot)
+        : new THREE.Vector3(spot.x + sideSign(otherSide(this.servingTeam)) * 0.25, 1.15, spot.z),
     );
 
     this.hooks.camera.servePos.set(spot.x, 1.6, spot.z);
-    const humanServes = this.isHumanSide(this.servingTeam);
     this.strategyCoordinator.beginServe(this.servingTeam, server, !humanServes);
     this.hooks.camera.setMode(humanServes ? 'serveHome' : 'serveAway', { cut: true });
     this.after(0.5, () => this.hooks.audio.whistle());

@@ -262,8 +262,8 @@ export class CameraDirector {
       }
       case 'serveHome': {
         // atrás e acima do sacador humano, com ele inteiro no quadro
-        this.targetPos.set(this.servePos.x - 5.8, this.servePos.y + 2.35, this.servePos.z * 0.8);
-        this.targetLook.set(-1.8, -0.1, this.servePos.z * 0.38);
+        this.targetPos.set(this.servePos.x - 6.25, this.servePos.y + 3.32, this.servePos.z * 0.8);
+        this.targetLook.set(-1.8, -0.17, this.servePos.z * 0.38);
         this.lambda = 4;
         break;
       }

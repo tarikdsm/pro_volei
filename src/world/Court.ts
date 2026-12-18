@@ -1,32 +1,8 @@
 import * as THREE from 'three';
 import { COURT, COLORS } from '../core/constants';
 
-/** Textura taraflex procedural: base neutra com emendas e granulado sutis (o tom vem da cor
- *  do material, então setTheme continua funcionando). Canvas local — zero assets remotos. */
-function makeTaraflexTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 512;
-  const c = canvas.getContext('2d')!;
-  c.fillStyle = '#ffffff';
-  c.fillRect(0, 0, 512, 512);
-  // emendas das mantas (faixas verticais a cada 128 px)
-  c.fillStyle = 'rgba(0,0,0,0.05)';
-  for (let x = 0; x < 512; x += 128) c.fillRect(x, 0, 2, 512);
-  c.fillStyle = 'rgba(255,255,255,0.5)';
-  for (let x = 3; x < 512; x += 128) c.fillRect(x, 0, 1, 512);
-  // granulado leve do vinil
-  for (let i = 0; i < 6000; i += 1) {
-    const shade = Math.random();
-    c.fillStyle = shade < 0.5 ? 'rgba(0,0,0,0.03)' : 'rgba(255,255,255,0.04)';
-    c.fillRect(Math.random() * 512, Math.random() * 512, 1.5, 1.5);
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
-}
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { baselineMarks, floorMap, floorSurface } from './CourtFinish';
 
 // Quadra oficial: piso taraflex com linhas, zona livre, rede com postes e antenas.
 export class Court {
@@ -52,21 +28,15 @@ export class Court {
   private buildFloor(): void {
     const { halfLength, halfWidth, freeZone } = COURT;
 
-    // Textura taraflex compartilhada pelos três materiais do piso (instância única); como o map
-    // é único, o repeat também é: 6×4 e não se reconfigura nos demais.
-    const taraflex = makeTaraflexTexture();
-    taraflex.repeat.set(6, 4);
+    const taraflex = floorMap();
+    this.group.add(baselineMarks());
 
     // zona livre (base maior)
     const freeGeo = new THREE.PlaneGeometry(
       (halfLength + freeZone) * 2,
       (halfWidth + freeZone) * 2,
     );
-    this.freeMaterial = new THREE.MeshStandardMaterial({
-      color: COLORS.floorFree,
-      roughness: 0.8,
-      map: taraflex,
-    });
+    this.freeMaterial = floorSurface(COLORS.floorFree, taraflex);
     const free = new THREE.Mesh(freeGeo, this.freeMaterial);
     free.rotation.x = -Math.PI / 2;
     free.position.y = -0.01;
@@ -75,11 +45,7 @@ export class Court {
 
     // quadra de jogo com leve variação de tom entre os lados da linha de 3m
     // Brilho de taraflex: roughness mais baixa dá o reflexo suave da iluminação de TV.
-    this.floorMaterial = new THREE.MeshStandardMaterial({
-      color: COLORS.floorCourt,
-      roughness: 0.55,
-      map: taraflex,
-    });
+    this.floorMaterial = floorSurface(COLORS.floorCourt, taraflex);
     const court = new THREE.Mesh(
       new THREE.PlaneGeometry(halfLength * 2, halfWidth * 2),
       this.floorMaterial,
@@ -90,11 +56,7 @@ export class Court {
     this.group.add(court);
 
     // faixas da zona de ataque (tom levemente diferente)
-    this.zoneMaterial = new THREE.MeshStandardMaterial({
-      color: COLORS.floorZone,
-      roughness: 0.6,
-      map: taraflex,
-    });
+    this.zoneMaterial = floorSurface(COLORS.floorZone, taraflex);
     for (const s of [-1, 1]) {
       const zone = new THREE.Mesh(
         new THREE.PlaneGeometry(COURT.attackLine, halfWidth * 2),
@@ -113,11 +75,9 @@ export class Court {
     const w = 0.05; // largura da linha
     const y = 0.005;
 
+    const lines: THREE.PlaneGeometry[] = [];
     const addLine = (cx: number, cz: number, lx: number, lz: number) => {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(lx, lz), this.lineMaterial);
-      m.rotation.x = -Math.PI / 2;
-      m.position.set(cx, y, cz);
-      this.group.add(m);
+      lines.push(new THREE.PlaneGeometry(lx, lz).rotateX(-Math.PI / 2).translate(cx, y, cz));
     };
 
     // laterais e fundos
@@ -130,6 +90,14 @@ export class Court {
     // linhas de ataque (3m)
     addLine(-attackLine, 0, w, halfWidth * 2);
     addLine(attackLine, 0, w, halfWidth * 2);
+    for (const x of [-1, 1])
+      for (const z of [-1, 1]) {
+        for (let i = 0; i < 5; i++)
+          addLine(x * attackLine, z * (halfWidth + 0.24 + i * 0.35), w, 0.15);
+        addLine(x * (halfLength + 0.27), z * halfWidth, 0.15, w);
+      }
+    this.group.add(new THREE.Mesh(mergeGeometries(lines), this.lineMaterial));
+    for (const line of lines) line.dispose();
   }
 
   private buildNet(): void {
@@ -142,18 +110,18 @@ export class Court {
     // malha da rede — textura procedural em canvas
     const canvas = document.createElement('canvas');
     canvas.width = 256;
-    canvas.height = 64;
+    canvas.height = 256;
     const c = canvas.getContext('2d')!;
-    c.clearRect(0, 0, 256, 64);
-    c.strokeStyle = 'rgba(240,240,240,0.9)';
-    c.lineWidth = 1.5;
-    for (let x = 0; x <= 256; x += 8) {
+    c.clearRect(0, 0, 256, 256);
+    c.strokeStyle = 'rgba(13,30,54,0.8)';
+    c.lineWidth = 1.85;
+    for (let x = 0; x < 256; x += 25.6) {
       c.beginPath();
       c.moveTo(x, 0);
-      c.lineTo(x, 64);
+      c.lineTo(x, 256);
       c.stroke();
     }
-    for (let y = 0; y <= 64; y += 8) {
+    for (let y = 0; y < 256; y += 25.6) {
       c.beginPath();
       c.moveTo(0, y);
       c.lineTo(256, y);
@@ -161,7 +129,9 @@ export class Court {
     }
     const netTex = new THREE.CanvasTexture(canvas);
     netTex.wrapS = netTex.wrapT = THREE.RepeatWrapping;
-    netTex.repeat.set(6, 1);
+    netTex.repeat.set(10, 1);
+    netTex.anisotropy = 4;
+    netTex.colorSpace = THREE.SRGBColorSpace;
 
     const netMat = new THREE.MeshBasicMaterial({
       map: netTex,
@@ -169,6 +139,7 @@ export class Court {
       side: THREE.DoubleSide,
       depthWrite: false,
     });
+    netMat.forceSinglePass = true;
     const net = new THREE.Mesh(
       new THREE.PlaneGeometry(halfWidth * 2 + 1.0, netTopY - netBottomY),
       netMat,
@@ -185,6 +156,12 @@ export class Court {
     band.position.set(0, netTopY - bandH / 2 + 0.02, 0);
     band.castShadow = true;
     this.group.add(band);
+    const cord = new THREE.Mesh(
+      new THREE.BoxGeometry(0.012, 0.024, halfWidth * 2 + 1),
+      band.material,
+    );
+    cord.position.y = netBottomY;
+    this.group.add(cord);
 
     // postes
     const postMat = new THREE.MeshStandardMaterial({
@@ -199,44 +176,47 @@ export class Court {
       this.group.add(post);
       // proteção acolchoada
       const pad = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.12, 0.12, 1.7, 12),
-        new THREE.MeshStandardMaterial({ color: s < 0 ? 0x1565e8 : 0xe53935, roughness: 0.9 }),
+        new THREE.CylinderGeometry(0.129, 0.129, 1.93, 16),
+        new THREE.MeshStandardMaterial({ color: 0x1248a6, roughness: 0.9 }),
       );
-      pad.position.set(0, 0.85, s * (halfWidth + 0.8));
+      pad.position.set(0, 0.965, s * (halfWidth + 0.8));
       this.group.add(pad);
 
       // antenas (vermelho/branco)
-      const antenna = new THREE.Group();
-      for (let i = 0; i < 8; i++) {
-        const seg = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.012, 0.012, 0.11, 6),
-          new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffffff : 0xd32f2f }),
-        );
-        seg.position.y = i * 0.11;
-        antenna.add(seg);
+      const pole = new THREE.CylinderGeometry(0.016, 0.016, 0.88, 8, 8, true).toNonIndexed();
+      const stripes: number[] = [];
+      for (let segment = 0; segment < 8; segment++) {
+        const color = new THREE.Color(segment % 2 ? 0xe22a3b : 0xffffff);
+        for (let v = 0; v < 8 * 6; v++) stripes.push(color.r, color.g, color.b);
       }
-      antenna.position.set(0, netTopY, s * halfWidth);
+      pole.setAttribute('color', new THREE.Float32BufferAttribute(stripes, 3));
+      const antenna = new THREE.Mesh(
+        pole,
+        new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+      );
+      antenna.position.set(0, netTopY + 0.44, s * halfWidth);
       this.group.add(antenna);
     }
 
     // cadeira do juiz (ao lado do poste, lado -z)
-    const chairMat = new THREE.MeshStandardMaterial({ color: 0x455a64, roughness: 0.6 });
-    const stand = new THREE.Group();
-    const pole1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.1, 0.08), chairMat);
-    pole1.position.set(-0.25, 1.05, 0);
-    const pole2 = pole1.clone();
-    pole2.position.x = 0.25;
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.08, 0.6), chairMat);
-    seat.position.set(0, 2.1, 0);
-    const back = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.6, 0.06), chairMat);
-    back.position.set(0, 2.4, -0.27);
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.05, 0.5), chairMat);
-    deck.position.set(0, 1.55, 0.28);
-    stand.add(pole1, pole2, seat, back, deck);
-    stand.position.set(0, 0, -(halfWidth + 1.55));
-    stand.traverse((o) => {
-      if (o instanceof THREE.Mesh) o.castShadow = true;
-    });
+    const parts: THREE.BoxGeometry[] = [];
+    for (const side of [-1, 1]) {
+      for (const depth of [-0.31, 0.31]) {
+        parts.push(new THREE.BoxGeometry(0.056, 2.18, 0.056).translate(side * 0.33, 1.09, depth));
+      }
+      parts.push(new THREE.BoxGeometry(0.059, 0.055, 0.65).translate(side * 0.33, 2.16, 0));
+      parts.push(new THREE.BoxGeometry(0.04, 0.66, 0.04).translate(side * 0.33, 1.83, 0.31));
+    }
+    for (let i = 0; i < 6; i++)
+      parts.push(new THREE.BoxGeometry(0.68, 0.036, 0.056).translate(0, 0.19 + i * 0.25, -0.31));
+    parts.push(new THREE.BoxGeometry(0.79, 0.08, 0.8).translate(0, 1.47, 0));
+    const stand = new THREE.Mesh(
+      mergeGeometries(parts),
+      new THREE.MeshStandardMaterial({ color: 0x31527b, metalness: 0.36, roughness: 0.51 }),
+    );
+    stand.position.z = -(halfWidth + 1.55);
+    stand.castShadow = true;
     this.group.add(stand);
+    for (const part of parts) part.dispose();
   }
 }

@@ -30,6 +30,7 @@ test('treino contínuo mostra o destino, aproxima por trás e registra a cortada
   await expect
     .poll(async () => (await readActionSnapshot(page)).lastTechnique, { timeout: 20_000 })
     .toBe('power-spike');
+  await expect(page.locator('#shot-speed')).toContainText(/ATAQUE\s*\d+ km\/h/);
   await page.keyboard.up('Space');
   await page.keyboard.up('ArrowRight');
   await expectNoBrowserProblems(errors, info);

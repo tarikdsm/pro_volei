@@ -3,13 +3,15 @@
 import * as THREE from 'three';
 import {
   COURT,
-  SERVE_UNDERHAND_VISUAL_POWER,
+  CONTACT,
+  SERVE_TUNING,
+  SERVE_UNDERHAND_POWER,
   STRATEGIC_SERVE_TUNING,
   otherSide,
   sideSign,
   type TeamSide,
 } from '../../core/constants';
-import { clamp, serveDrive, lerp } from '../../core/math3d';
+import { ballisticDrive, clamp, serveDrive, lerp } from '../../core/math3d';
 import type { Athlete } from '../Team';
 import type {
   ServeCommitmentRef,
@@ -39,6 +41,7 @@ function finishServe(
   const p0 = ctx.ball.pos.clone();
   const { v0 } = serveDrive(p0, target, COURT.netHeight + clearance);
   ctx.ball.launch(p0, v0);
+  if (outcomeToken === null) ctx.hooks.strike?.('serve', p0, v0);
   ctx.onBallContact({ side, kind: 'serve', athleteId: athleteIndex, outcomeToken });
   ctx.startRally();
   ctx.emitTelemetry({
@@ -112,6 +115,26 @@ function realizeStrategicServe(
   return Object.freeze({ target, power, clearance });
 }
 
+/** A sacadora humana apresenta a bola na esquerda e a lança para a mão de ataque. */
+export function serveStart(spot: { x: number; z: number }): THREE.Vector3 {
+  return new THREE.Vector3(
+    spot.x + SERVE_TUNING.ballForward,
+    SERVE_TUNING.ballHeight,
+    spot.z - SERVE_TUNING.ballLeft,
+  );
+}
+
+export function humanToss(spot: { x: number; z: number }, underhand: boolean) {
+  const start = serveStart(spot);
+  const contact = new THREE.Vector3(
+    spot.x + SERVE_TUNING.contactForward,
+    underhand ? CONTACT.pass : CONTACT.serve,
+    spot.z + SERVE_TUNING.contactRight,
+  );
+  const { v0, time } = ballisticDrive(start, contact, SERVE_TUNING.tossSeconds);
+  return { start, v0, time };
+}
+
 export function performServe(
   ctx: MechanicsCtx,
   server: Athlete,
@@ -123,13 +146,12 @@ export function performServe(
   const serverIndex = server.index;
   ctx.hooks.serveMeter(false);
   ctx.hooks.effects.showAim(null);
-  // Carga baixa = saque por baixo (visual); a física do saque é idêntica (finishServe decide).
-  const underhand = power < SERVE_UNDERHAND_VISUAL_POWER;
+  const underhand = power < SERVE_UNDERHAND_POWER;
   server.act(underhand ? 'serveUnderhand' : 'serveToss', underhand ? 0.9 : 0.5);
-  const hand = server.reachPoint();
-  ctx.ball.launch(new THREE.Vector3(hand.x, 1.15, hand.z), new THREE.Vector3(0, 5.6, 0));
+  const toss = humanToss(server.reachPoint(), underhand);
+  ctx.ball.launch(toss.start, toss.v0);
   if (!underhand) ctx.after(0.34, () => server.act('serveHit', 0.5));
-  ctx.after(0.42, () => {
+  ctx.after(toss.time, () => {
     finishServe(ctx, side, serverIndex, power, target, clearance, null);
   });
 }

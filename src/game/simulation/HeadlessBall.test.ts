@@ -151,6 +151,8 @@ describe('HeadlessBall — paridade com Ball de produção', () => {
       lineWidth: 0,
       fillRect() {},
       beginPath() {},
+      closePath() {},
+      fill() {},
       moveTo() {},
       lineTo() {},
       stroke() {},

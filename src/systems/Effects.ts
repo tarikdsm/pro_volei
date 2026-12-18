@@ -1,10 +1,12 @@
 import * as THREE from 'three';
+import { StrikePulse } from './StrikePulse';
 import { TIMING_FEEDBACK } from '../core/constants';
 import type { TimingFeedbackEvent } from '../game/feedback/TimingFeedback';
 
 // Partículas de impacto, confete, anel de previsão de queda e marcador de mira.
 export class Effects {
   group = new THREE.Group();
+  readonly impact = new StrikePulse();
   private particles: Particle[] = [];
   private pool: THREE.Points;
   private poolPos: THREE.BufferAttribute;
@@ -40,7 +42,16 @@ export class Effects {
       }),
     );
     this.pool.frustumCulled = false;
-    this.group.add(this.pool);
+    const pointsMaterial = this.pool.material as THREE.PointsMaterial;
+    pointsMaterial.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `float radius = length(gl_PointCoord - vec2(0.5));
+         diffuseColor.a *= 1.0-smoothstep(0.12,0.5,radius);
+         #include <opaque_fragment>`,
+      );
+    };
+    this.group.add(this.pool, this.impact.mesh);
 
     this.landingRing = new THREE.Mesh(
       new THREE.RingGeometry(0.32, 0.42, 28),
@@ -178,6 +189,7 @@ export class Effects {
   }
 
   update(dt: number): void {
+    this.impact.update(dt);
     this.ringPulse += dt * 5;
     if (this.landingRing.visible) {
       const s = 1 + Math.sin(this.ringPulse) * 0.18;
