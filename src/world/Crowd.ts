@@ -1,11 +1,12 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Arena } from './Arena';
 import { Xoshiro128StarStar } from '../core/random';
 
 // Torcida 2.0 (Fase 8): matrizes de instância ESTÁTICAS + animação inteira no vertex shader
 // (pulo, esticada e ola) via atributos por instância e uniforms O(1). A CPU não recompõe
 // matrizes nem reenvia buffers por frame — a torcida anima a todo frame em todos os tiers.
-// Duas malhas instanciadas: corpo (cor de camisa) e cabeça (cor de pele).
+// Duas malhas instanciadas: roupa e pele.
 
 /** Estado de "humor" da torcida — puro e testável. */
 export interface CrowdMood {
@@ -77,7 +78,7 @@ export function computeCrowdSpots(
 interface CrowdUniforms {
   uTime: { value: number };
   uAmp: { value: number };
-  uFreq: { value: number };
+  uBeat: { value: number };
   uWavePos: { value: number };
   uWaveBoost: { value: number };
 }
@@ -96,7 +97,7 @@ function patchCrowdMaterial(material: THREE.MeshLambertMaterial, uniforms: Crowd
           'attribute float aArm;',
           'uniform float uTime;',
           'uniform float uAmp;',
-          'uniform float uFreq;',
+          'uniform float uBeat;',
           'uniform float uWavePos;',
           'uniform float uWaveBoost;',
         ].join('\n'),
@@ -105,70 +106,113 @@ function patchCrowdMaterial(material: THREE.MeshLambertMaterial, uniforms: Crowd
         '#include <begin_vertex>',
         [
           '#include <begin_vertex>',
-          '// pulo senoidal por pessoa + ola por setor (mesmas curvas do loop de CPU legado)',
-          'float crowdBounce = max(0.0, sin(uTime * uFreq + aPhase)) * uAmp;',
-          'float crowdDelta = abs(mod(aAngle - uWavePos + PI, PI2) - PI);',
-          'crowdBounce += max(0.0, 0.5 - crowdDelta) * 1.3 * uWaveBoost;',
-          'float raised = max(0.0, sin(uTime * 1.65 + aPhase)) * smoothstep(0.4, 0.96, cos(aPhase*7.0));',
-          'raised = max(raised, smoothstep(0.22,0.55,crowdBounce));',
-          'float sway = sin(uTime*1.9 + aPhase) * 0.035;',
-          'transformed.x += aArm * sign(position.x) * (raised * 0.13 + sway);',
-          'transformed.y += aArm * raised * 0.68;',
-          'transformed.y *= 1.0 + crowdBounce * 0.5;',
-          'transformed.y += crowdBounce;',
+          'float bounce = max(0.0, sin(uBeat + aPhase)) * uAmp;',
+          'float arc = abs(mod(aAngle - uWavePos + PI, PI2) - PI);',
+          'bounce += max(0.0, 0.5 - arc) * 0.93 * uWaveBoost;',
+          'float sway = sin(uTime*1.9 + aPhase)*0.022;',
+          'if (aArm != 0.) {',
+          '  float side = sign(aArm);',
+          '  float raised = max(smoothstep(.085,.202,bounce), smoothstep(.55,1.,sin(uTime*1.35+aPhase))*smoothstep(.37,.87,cos(aPhase*9.)));',
+          '  float clap = (.5+.5*sin(uTime*11.0+aPhase))*smoothstep(-.3,.6,cos(4.*aPhase+uTime));',
+          '  vec3 pivot = vec3(side*.17,.494,.058);',
+          '  vec3 axis=normalize(mix(vec3(side*.19,-.94,.39),vec3(side*.29,.92,.22),raised));',
+          '  if(abs(aArm)>1.5){',
+          '    pivot+=axis*.24;',
+          '    axis=normalize(mix(vec3(-side*(.31+.58*clap),.18+.37*clap,.9-.54*clap),vec3(side*(.12+sway*14.),1.,.05),raised));',
+          '  }',
+          '  vec3 front = normalize(cross(axis,vec3(1.,0.,0.)));',
+          '  transformed = pivot - position.y*axis + position.z*front + position.x*cross(front,axis);',
+          '}',
+          'transformed.x += sway * max(0.,transformed.y);',
+          'transformed.y += bounce * smoothstep(-.31,.1,transformed.y);',
         ].join('\n'),
       );
   };
 }
 
-/** Menos de 150 triângulos por pessoa incluindo cabelo, pernas e braços animados. */
-function buildBodyGeometry(): THREE.BufferGeometry {
+/** Geometria compartilhada por todo o setor. A pessoa sentada tem no total 180 triângulos.
+ * aArm distingue braço (±1) e antebraço (±2). O sinal indica o lado da articulação. */
+function buildCrowdMeshes(): [THREE.BufferGeometry, THREE.BufferGeometry] {
+  const shirt: THREE.BufferGeometry[] = [];
+  const skin: THREE.BufferGeometry[] = [];
+  function add(
+    batch: THREE.BufferGeometry[],
+    geometry: THREE.BufferGeometry,
+    arm: number,
+    shade: (y: number, z: number) => number,
+  ) {
+    const geo = geometry.index ? geometry.toNonIndexed() : geometry;
+    const { position } = geo.attributes;
+    const colors: number[] = [];
+    for (let i = 0; i < position.count; i++) {
+      const light = shade(position.getY(i), position.getZ(i));
+      colors.push(light * 0.68, light * 0.91, light * 1.26);
+    }
+    geo.setAttribute(
+      'aArm',
+      new THREE.Float32BufferAttribute(new Float32Array(position.count).fill(arm), 1),
+    );
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    batch.push(geo);
+  }
   const torso = new THREE.LatheGeometry(
     [
-      new THREE.Vector2(0.16, 0.04),
-      new THREE.Vector2(0.149, 0.24),
-      new THREE.Vector2(0.19, 0.48),
-      new THREE.Vector2(0.17, 0.545),
-      new THREE.Vector2(0.063, 0.592),
-    ],
+      [0.155, 0.01],
+      [0.156, 0.22],
+      [0.198, 0.45],
+      [0.158, 0.529],
+      [0.064, 0.574],
+    ].map(([x, y]) => new THREE.Vector2(x, y)),
     6,
-  ).scale(1.16, 1, 0.77);
-  const parts: THREE.BufferGeometry[] = [torso];
+  )
+    .scale(1.15, 1, 0.8)
+    .rotateX(0.1);
+  add(shirt, torso, 0, (y) => (y < 0.16 ? 0.12 : y > 0.512 ? 0.68 : 0.43));
+  add(
+    skin,
+    new THREE.SphereGeometry(0.105, 6, 4).scale(0.94, 1.22, 1).translate(0, 0.669, 0.062),
+    0,
+    (y, z) => (y > 0.717 || z < 0.039 ? 0.036 : y < 0.62 ? 0.16 : 0.35),
+  );
   for (const side of [-1, 1]) {
-    parts.push(
-      new THREE.BoxGeometry(0.132, 0.145, 0.35).translate(side * 0.093, 0.072, 0.09),
-      new THREE.CylinderGeometry(0.071, 0.049, 0.365, 5, 1, true)
-        .rotateZ(side * 0.24)
-        .translate(side * 0.202, 0.376, 0.031),
+    const legX = side * 0.091;
+    add(
+      shirt,
+      new THREE.CylinderGeometry(0.078, 0.087, 0.31, 4, 1, true)
+        .rotateX(Math.PI / 2)
+        .translate(legX, 0.057, 0.105),
+      0,
+      () => 0.12,
     );
+    add(
+      shirt,
+      new THREE.CylinderGeometry(0.08, 0.049, 0.387, 4, 1, true)
+        .rotateX(-0.12)
+        .translate(legX, -0.128, 0.222),
+      0,
+      () => 0.063,
+    );
+    add(
+      shirt,
+      new THREE.OctahedronGeometry(0.085).scale(0.94, 0.71, 1.48).translate(legX, -0.348, 0.295),
+      0,
+      () => 0.14,
+    );
+    add(
+      shirt,
+      new THREE.CylinderGeometry(0.084, 0.05, 0.258, 4, 1, true).translate(0, -0.106, 0),
+      side,
+      (y) => (y < -0.21 ? 0.71 : 0.46),
+    );
+    add(
+      skin,
+      new THREE.CylinderGeometry(0.054, 0.036, 0.23, 4, 1, true).translate(0, -0.104, 0),
+      2 * side,
+      () => 0.265,
+    );
+    add(skin, new THREE.OctahedronGeometry(0.066).translate(0, -0.242, 0), 2 * side, () => 0.41);
   }
-  const geometry = mergeGeos(parts);
-  const { position } = geometry.attributes;
-  const arms: number[] = [];
-  const colors: number[] = [];
-  for (let i = 0; i < position.count; i++) {
-    const y = position.getY(i);
-    const arm = Math.abs(position.getX(i)) > 0.165 && y < 0.45;
-    arms.push(arm ? Math.max(0, (0.55 - y) * 2.74) : 0);
-    const light = y < 0.15 ? 0.08 : 0.39;
-    colors.push(light * 0.64, light * 0.85, light * 1.32);
-  }
-  geometry.setAttribute('aArm', new THREE.Float32BufferAttribute(arms, 1));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  return geometry;
-}
-
-function buildHeadGeometry(): THREE.BufferGeometry {
-  const head = new THREE.SphereGeometry(0.103, 6, 4).scale(0.92, 1.2, 1).translate(0, 0.68, 0);
-  const { position } = head.attributes;
-  const colors: number[] = [];
-  for (let i = 0; i < position.count; i++) {
-    const hair = position.getY(i) > 0.71 || position.getZ(i) < -0.028;
-    colors.push(...(hair ? [0.065, 0.089, 0.18] : [0.23, 0.28, 0.38]));
-  }
-  head.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  head.setAttribute('aArm', new THREE.Float32BufferAttribute(new Float32Array(position.count), 1));
-  return head;
+  return [mergeGeometries(shirt), mergeGeometries(skin)];
 }
 
 export class Crowd {
@@ -184,7 +228,7 @@ export class Crowd {
   private readonly uniforms: CrowdUniforms = {
     uTime: { value: 0 },
     uAmp: { value: 0.06 },
-    uFreq: { value: 2.2 },
+    uBeat: { value: 0 },
     uWavePos: { value: 0 },
     uWaveBoost: { value: 0 },
   };
@@ -210,11 +254,11 @@ export class Crowd {
     // Torcida "silenciada" (§6.1): tintas dessaturadas navy/teal/coral — o fundo nunca
     // contrasta mais que a quadra nem compete com a bola em voo.
     const shirtPalette = [
-      0x192d4a, 0x185478, 0x974645, 0x475477, 0x2868ae, 0x9d7431, 0x303d67, 0x8390a4,
+      0x213555, 0x2e669d, 0x865053, 0x49608e, 0x356db5, 0xaf8840, 0x364e8a, 0x8293a5, 0x1f468b,
+      0x172c57,
     ];
 
-    const bodyGeo = buildBodyGeometry();
-    const headGeo = buildHeadGeometry();
+    const [bodyGeo, headGeo] = buildCrowdMeshes();
     const bodyMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     const headMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     patchCrowdMaterial(bodyMat, this.uniforms);
@@ -276,28 +320,10 @@ export class Crowd {
     this.mood = advanceCrowdMood({ ...this.mood, excitement: this.excitement }, dt);
     this.excitement = this.mood.excitement;
     this.uniforms.uTime.value = this.time;
-    this.uniforms.uAmp.value = 0.06 + this.excitement * 0.3;
-    this.uniforms.uFreq.value = 2.2 + this.excitement * 6;
+    this.uniforms.uAmp.value = 0.015 + this.excitement * 0.24;
+    // Integrar a frequência mantém o ritmo contínuo durante as mudanças de empolgação.
+    this.uniforms.uBeat.value += dt * (2.2 + this.excitement * 6);
     this.uniforms.uWavePos.value = this.mood.wavePos;
     this.uniforms.uWaveBoost.value = this.mood.waveActive ? 1 : 0;
   }
-}
-
-// merge simples de geometrias não-indexadas (posição + normal)
-function mergeGeos(geos: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  const nonIndexed = geos.map((g) => g.toNonIndexed());
-  let total = 0;
-  for (const g of nonIndexed) total += g.attributes.position.count;
-  const pos = new Float32Array(total * 3);
-  const norm = new Float32Array(total * 3);
-  let off = 0;
-  for (const g of nonIndexed) {
-    pos.set(g.attributes.position.array as Float32Array, off * 3);
-    norm.set(g.attributes.normal.array as Float32Array, off * 3);
-    off += g.attributes.position.count;
-  }
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  out.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
-  return out;
 }

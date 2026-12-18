@@ -30,5 +30,13 @@
     "fallback": "O mixer continua com os efeitos, torcida e vinhetas procedurais se a faixa não carregar.",
     "maxBytes": 524288,
     "sha256": "312b7a8c51e7dd339f769449cb9412e58dae287f75a2ebd0a65e946811b48bdb"
+  },
+  {
+    "file": "arquibancada.webp",
+    "source": "Panorama original do Pró Volei produzido com OpenAI ImageGen em 18/12/2026. Descrição em arquibancada.prompt.txt. WebP 1935 × 812, FFmpeg libwebp qualidade 82, compressão 6.",
+    "rights": "Gerado para o projeto, sem referências externas",
+    "fallback": "Arquibancada procedural em Stadium.ts e torcida 3D independente do panorama",
+    "maxBytes": 393216,
+    "sha256": "fbeddd4a5177e976c2e20d988240c443fd7b17e110eea2861425c73b94304ab7"
   }
 ]

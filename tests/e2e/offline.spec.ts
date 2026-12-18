@@ -46,6 +46,9 @@ test('cache limpo instala e completa uma partida rápida após reload offline', 
 }, testInfo) => {
   test.setTimeout(240_000);
   const browserProblems = collectBrowserProblems(page);
+  // O CI rasteriza por software. Mantém a câmera e a qualidade automáticas
+  // durante as partidas da Copa, com uma janela menor que a do smoke.
+  await page.setViewportSize({ width: 854, height: 480 });
   await page.goto('/?debug=1&autoplay=1&seed=13');
   await expect(page.locator('#loading-shell')).toHaveCount(0);
   await expect
@@ -97,11 +100,17 @@ test('cache limpo instala e completa uma partida rápida após reload offline', 
     await page.evaluate(async () => {
       const image = new Image();
       image.src = './assets/arena-title.webp';
-      await image.decode();
+      const panorama = new Image();
+      panorama.src = './assets/arquibancada.webp';
+      await Promise.all([image.decode(), panorama.decode()]);
       await document.fonts.ready;
-      return [image.naturalWidth, document.fonts.check('italic 900 42px "Barlow Condensed"')];
+      return [
+        image.naturalWidth,
+        panorama.naturalWidth,
+        document.fonts.check('italic 900 42px "Barlow Condensed"'),
+      ];
     }),
-  ).toEqual([1672, true]);
+  ).toEqual([1672, 1935, true]);
   const theme = await page.evaluate(async () => {
     const response = await fetch('./assets/virada.mp3');
     const audio = new OfflineAudioContext(2, 44100, 44100);

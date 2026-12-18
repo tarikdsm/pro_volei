@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import './style.css';
 import { Court } from './world/Court';
+import { ArenaFocus } from './world/ArenaFocus';
 import { Arena } from './world/Arena';
 import { Crowd } from './world/Crowd';
 import { Referee } from './world/Referee';
@@ -172,7 +173,9 @@ const arena = new Arena(isTouch);
 const crowd = new Crowd(arena);
 const referee = new Referee();
 const effects = new Effects();
-scene.add(court.group, arena.group, crowd.group, referee.group, effects.group);
+arena.stands.add(crowd.group);
+scene.add(court.group, arena.group, referee.group, effects.group);
+const arenaFocus = new ArenaFocus(renderer, scene, arena.stands);
 
 // ---------- tiers de qualidade (§10.1) ----------
 // Tier inicial por capacidade (touch = médio); ?tier=0|1|2 força em DEV/?debug para testes.
@@ -190,6 +193,7 @@ function applyQualityTier(tier: number): void {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, q.dpr));
   arena.setShadowResolution(q.shadowRes);
   crowd.setQuality(q.crowdDensity);
+  arenaFocus.setEnabled(tier > 0);
   effects.particleScale = q.particleScale;
   applyTeamShadowQuality(!isTouch && tier > 0);
   // Environment só nos tiers médio/alto — no baixo, economiza amostragem por fragmento.
@@ -476,7 +480,7 @@ const tape = new ReplayTape(
 const replay = new ReplayViewer(
   tape,
   matchBall.mesh,
-  (camera) => renderer.render(scene, camera),
+  (camera) => arenaFocus.render(camera),
   markCameraLayoutDirty,
   (open) => {
     audio.setScene(open ? 'replay' : appState === 'ended' ? 'menu' : 'rally');
@@ -962,7 +966,7 @@ function frame(now: number): void {
     };
   }
 
-  if (!recovery.blocked) renderer.render(scene, director.camera);
+  if (!recovery.blocked) arenaFocus.render(director.camera);
   finishLoading();
 }
 

@@ -424,7 +424,7 @@ export const QUALITY_TIERS = [
     name: 'medio',
     dpr: 1.5,
     shadowRes: 2048,
-    crowdDensity: 0.8,
+    crowdDensity: 0.73,
     particleScale: 1,
   },
   { name: 'alto', dpr: 2, shadowRes: 2048, crowdDensity: 1, particleScale: 1 },

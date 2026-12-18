@@ -2,110 +2,70 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Xoshiro128StarStar } from '../core/random';
 
-/** O anel superior e os refletores distantes são pré-iluminados numa faixa panorâmica.
- * As primeiras fileiras continuam em 3D com a torcida instanciada. */
+/** Antes do WebP ou na ausência de codec, a mesma textura já contém a arquibancada local.
+ * O anel de refletores intermediário encontra a iluminação dos setores 3D. */
 function panorama(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   const w = (canvas.width = 2048);
   const h = (canvas.height = 896);
   const c = canvas.getContext('2d')!;
   const rng = new Xoshiro128StarStar(0x50564f4c);
-  const bg = c.createLinearGradient(0, 0, 0, h);
-  bg.addColorStop(0, '#04091a');
-  bg.addColorStop(0.54, '#10294e');
-  bg.addColorStop(1, '#041224');
-  c.fillStyle = bg;
+  c.fillStyle = '#061532';
   c.fillRect(0, 0, w, h);
-  const glow = (x: number, y: number, rx: number, ry: number, color: string) => {
+  for (let row = 0; row < 26; row++) {
+    const y = 312 + row * 23;
+    c.fillStyle = '#0b2246';
+    c.fillRect(0, y, w, 6);
+    for (let x = 0; x < w; x += 16) {
+      if (x % 256 < 24) continue;
+      const cx = x + rng.range(-4, 4),
+        cy = y + rng.range(-8, 0);
+      c.fillStyle = rng.pick(['#17355a', '#294060', '#342f48', '#1b2e55', '#284878']);
+      c.beginPath();
+      c.ellipse(cx, cy + 5, 7, 9, 0, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#383853';
+      c.fillRect(cx - 4, cy - 10, 8, 7);
+    }
+  }
+  const lights = () => {
     c.save();
-    c.translate(x, y);
-    c.scale(rx, ry);
-    const halo = c.createRadialGradient(0, 0, 0, 0, 0, 1);
-    halo.addColorStop(0, color);
-    halo.addColorStop(1, 'rgba(0,0,0,0)');
-    c.fillStyle = halo;
-    c.fillRect(-1, -1, 2, 2);
+    c.globalCompositeOperation = 'lighter';
+    for (let x = 128; x < w; x += 256) {
+      c.save();
+      c.translate(x, 557);
+      c.scale(1, 0.55);
+      const halo = c.createRadialGradient(0, 0, 0, 0, 0, 190);
+      halo.addColorStop(0, '#267ad1');
+      halo.addColorStop(0.4, '#082e65');
+      halo.addColorStop(1, '#00152f00');
+      c.fillStyle = halo;
+      c.fillRect(-190, -190, 380, 380);
+      c.fillStyle = '#d3edff';
+      for (let i = -3; i <= 3; i++) {
+        c.fillRect(i * 15 - 5, -17, 10, 13);
+        c.fillRect(i * 15 - 5, 4, 10, 13);
+      }
+      c.restore();
+    }
     c.restore();
   };
-  const tones = ['#214169', '#15315c', '#654354', '#243a62', '#29558d', '#50629e', '#3172a7'];
-  for (let row = 0; row < 24; row++) {
-    const y = 352 + 23 * row;
-    c.fillStyle = row % 2 ? '#091530' : '#0b172d';
-    c.fillRect(0, y, w, 14);
-    for (let x = 0; x < w; x += 16) {
-      if (x % 256 < 27) {
-        c.fillStyle = '#214376';
-        c.fillRect(x, y + 9, 17, 5);
-        continue;
-      }
-      const cx = x + rng.range(-4, 4);
-      const cy = y + rng.range(-7, 1);
-      c.fillStyle = rng.pick(tones);
-      c.beginPath();
-      c.ellipse(cx, cy + 4, 7, 9, 0, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = rng.pick(['#505578', '#876964', '#21223c', '#315696']);
-      c.beginPath();
-      c.arc(cx, cy - 7, 4, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = '#060b19';
-      c.fillRect(cx - 3, cy - 11, 6, 3);
-      if (rng.chance(0.034)) {
-        glow(cx, cy, 12, 11, '#5fe8ff');
-        c.fillStyle = '#e0fcff';
-        c.fillRect(cx - 1, cy, 3, 3);
-      }
-    }
-  }
-  // Treliças de aço nos dois níveis, com diagonais recortadas contra a luz.
-  for (const y of [178, 344, 602]) {
-    c.fillStyle = '#020c20';
-    c.fillRect(0, y, w, 12);
-    c.fillRect(0, y - 44, w, 5);
-    c.beginPath();
-    for (let i = 0; i <= w; i += 32) c.lineTo(i, y - 42 * (i % 64 ? 1 : 0));
-    c.strokeStyle = '#09132a';
-    c.lineWidth = 4;
-    c.stroke();
-    c.fillStyle = '#246a9d';
-    c.fillRect(0, y + 9, w, 2);
-  }
-  c.textBaseline = 'middle';
-  c.textAlign = 'center';
-  for (const y of [364, 634]) {
-    c.fillStyle = '#062451';
-    c.fillRect(0, y, w, 38);
-    c.fillStyle = '#36d6ff';
-    c.fillRect(0, y, w, 3);
-    c.fillStyle = '#0a81ee';
-    c.fillRect(0, y + 36, w, 3);
-    for (let x = 0; x < w; x += 256) {
-      c.fillStyle = x % 512 ? '#ffd849' : '#bbf5ff';
-      c.font = 'italic 900 22px Arial';
-      c.fillText(x % 512 ? 'PRÓ VOLEI' : '◆   BRASIL   ◆', x + 128, y + 21);
-    }
-  }
-  c.fillStyle = 'rgba(3,10,29,0.42)';
-  c.fillRect(0, 0, w, h);
-  c.globalCompositeOperation = 'lighter';
-  for (const y of [305, 578]) {
-    for (let i = 0; i < 8; i++) {
-      const x = 128 + i * 256;
-      glow(x, y, 258, 169, '#002f76');
-      glow(x, y, 198, 52, '#165599');
-      glow(x, y, 159, 6, '#468ccb');
-      for (let lamp = -3; lamp <= 3; lamp++) {
-        const lx = x + lamp * 17;
-        glow(lx, y, 26, 35, '#497699');
-        c.fillStyle = i % 3 === 1 ? '#fff3c9' : '#e6fcff';
-        c.fillRect(lx - 6, y - 13, 12, 10);
-        c.fillRect(lx - 6, y + 3, 12, 10);
-      }
-    }
-  }
+  lights();
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
+  // A imagem não participa do carregamento crítico da capa nem da primeira partida.
+  if (typeof Image !== 'undefined') {
+    const stands = new Image();
+    stands.decoding = 'async';
+    stands.fetchPriority = 'low';
+    stands.onload = () => {
+      c.drawImage(stands, 0, 0, w, h);
+      lights();
+      tex.needsUpdate = true;
+    };
+    stands.src = './assets/arquibancada.webp';
+  }
   return tex;
 }
 
@@ -206,10 +166,8 @@ function lightShafts(): THREE.Mesh {
   return mesh;
 }
 
-export function stadiumLights(group: THREE.Group, lowSpec: boolean): void {
-  group.add(
-    perimeter(26.9, 22.4, 20, 9.98, panorama()),
-    perimeter(15.18, 10.38, 0.88, 0.43, ledBand()),
-  );
+export function stadiumLights(group: THREE.Group, stands: THREE.Group, lowSpec: boolean): void {
+  stands.add(perimeter(26.9, 22.4, 20, 9.98, panorama()));
+  group.add(perimeter(15.18, 10.38, 0.88, 0.43, ledBand()));
   if (!lowSpec) group.add(lightShafts());
 }

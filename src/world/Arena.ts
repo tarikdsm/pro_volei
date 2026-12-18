@@ -6,6 +6,7 @@ import { stadiumLights } from './Stadium';
 // Ginásio: arquibancadas em 4 lados, iluminação de arena, placar suspenso, banners.
 export class Arena {
   group = new THREE.Group();
+  readonly stands = new THREE.Group();
   standsInfo: {
     origin: THREE.Vector3;
     right: THREE.Vector3;
@@ -23,6 +24,7 @@ export class Arena {
   private accentMaterial!: THREE.MeshStandardMaterial;
 
   constructor(private lowSpec = false) {
+    this.group.add(this.stands);
     this.buildStands();
     this.buildLights();
     this.buildScoreboard();
@@ -106,7 +108,7 @@ export class Arena {
     ] as const) {
       const merged = new THREE.Mesh(mergeGeometries(geos), material);
       merged.receiveShadow = true;
-      this.group.add(merged);
+      this.stands.add(merged);
       for (const geo of geos) geo.dispose();
     }
 
@@ -121,7 +123,7 @@ export class Arena {
       this.wallMaterial,
     );
     wall.position.y = 11;
-    this.group.add(wall);
+    this.stands.add(wall);
     this.ceilingMaterial = new THREE.MeshStandardMaterial({
       color: COLORS.arenaCeiling,
       side: THREE.BackSide,
@@ -129,9 +131,9 @@ export class Arena {
     const ceil = new THREE.Mesh(new THREE.CircleGeometry(38, 24), this.ceilingMaterial);
     ceil.rotation.x = Math.PI / 2;
     ceil.position.y = 21.9;
-    this.group.add(ceil);
+    this.stands.add(ceil);
 
-    stadiumLights(this.group, this.lowSpec);
+    stadiumLights(this.group, this.stands, this.lowSpec);
   }
 
   private buildLights(): void {
@@ -237,6 +239,6 @@ export class Arena {
     deck.rotation.x = -Math.PI / 2;
     deck.position.y = -0.04;
     deck.receiveShadow = true;
-    this.group.add(deck);
+    this.stands.add(deck);
   }
 }
