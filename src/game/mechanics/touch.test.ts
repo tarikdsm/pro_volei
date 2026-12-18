@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { executeTouch } from './touch';
+import { emptyStats } from './AttackPractice';
 import { RallyState, TouchPlan } from '../RallyState';
 import { TeamSide } from '../../core/constants';
 import type { MechanicsCtx } from './context';
@@ -80,6 +81,7 @@ function makeCtx(stalePos: THREE.Vector3): {
   const ctx = {
     ball,
     rally: new RallyState(),
+    stats: emptyStats(),
     hooks: {
       crowd: { excite: noop },
       audio: { excite: noop, hitSoft: noop, hitHard: noop },

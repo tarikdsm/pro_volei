@@ -97,6 +97,7 @@ export function awardPoint(
 
   ctx.score[winner]++;
   ctx.stats.points[winner]++;
+  ctx.stats.practice?.endRally(winner, ctx.rally.rallyTouches, ctx.rally.lastKind);
   ctx.stats.longestRally = Math.max(ctx.stats.longestRally, ctx.rally.rallyTouches);
   ctx.emitTelemetry({
     type: 'point',

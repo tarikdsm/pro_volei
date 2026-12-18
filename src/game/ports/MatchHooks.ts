@@ -1,11 +1,13 @@
 import type * as THREE from 'three';
 import type { TeamSide } from '../../core/constants';
 import type { CamMode } from '../camera/CameraMode';
+import type { PracticeReport } from '../mechanics/PracticeReport';
 import type { PointHighlight } from '../camera/pointHighlight';
 import type { FeedbackPort } from '../feedback/TimingFeedback';
 
 export interface MatchStats {
   /** Métricas históricas do lado HOME (o jogador no modo browser). */
+  practice?: PracticeReport;
   aces: number;
   blocks: number;
   longestRally: number;

@@ -334,7 +334,15 @@ function doSpike(
   ctx.ball.launch(plan.point.clone(), v0, gravity);
   if (intent?.technique === 'tip') ctx.hooks.audio.hitSoft();
   else ctx.hooks.audio.hitHard(undefined, v0.length(), 'spike');
-  if (plan.isHuman) ctx.hooks.strike?.('spike', plan.point, v0);
+  if (plan.isHuman) {
+    ctx.stats.practice?.attack(
+      ctx.rally.rallyTouches,
+      target,
+      v0.length(),
+      Math.abs(v0.x) > 0.01 ? plan.point.z - (plan.point.x * v0.z) / v0.x : plan.point.z,
+    );
+    ctx.hooks.strike?.('spike', plan.point, v0);
+  }
   emitContact(ctx, plan, 'spike', q, target);
   ctx.hooks.effects.showAim(null);
 

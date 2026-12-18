@@ -1,6 +1,8 @@
 import { Vector3 } from 'three';
 import { CONTACT, SETTER_SPOT, TeamSide, type MatchFormat } from '../../core/constants';
 import { ballisticArc } from '../../core/math3d';
+import type { MatchStats } from '../ports/MatchHooks';
+import { PracticeReport } from './PracticeReport';
 import type { MechanicsCtx } from './context';
 
 export const PRACTICE_FORMAT: MatchFormat = {
@@ -11,6 +13,12 @@ export const PRACTICE_FORMAT: MatchFormat = {
   cap: 5,
   decidingCap: 5,
 };
+
+export function emptyStats(practice = false): MatchStats {
+  const stats: MatchStats = { aces: 0, blocks: 0, longestRally: 0, points: [0, 0] };
+  if (practice) stats.practice = new PracticeReport();
+  return stats;
+}
 
 /** Bola de treino: inicia o rally com um passe controlado, depois segue as mesmas regras. */
 export function feedAttackPractice(ctx: MechanicsCtx): void {

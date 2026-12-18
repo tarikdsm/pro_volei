@@ -23,7 +23,7 @@ import { RandomHub } from '../core/random';
 import { clipsTape, computeNetCrossing, netTouchPoint, resolveNetImpact } from './mechanics/net';
 import { contactSideAt } from './mechanics/contactSide';
 import { RallyState, TouchPlan } from './RallyState';
-import { feedAttackPractice, PRACTICE_FORMAT } from './mechanics/AttackPractice';
+import { emptyStats, feedAttackPractice, PRACTICE_FORMAT } from './mechanics/AttackPractice';
 import { blockReadZ } from './mechanics/blockRead';
 import { prepareBlock } from './mechanics/block';
 import { executeTouch } from './mechanics/touch';
@@ -108,7 +108,7 @@ export class Match {
   private readonly teamTactics = new TeamTacticsSystem();
   private lastHumanSelectionRevision = 0;
 
-  private stats: MatchStats = { aces: 0, blocks: 0, longestRally: 0, points: [0, 0] };
+  private stats: MatchStats = emptyStats();
   readonly view: MatchView;
 
   // contextos injetados (mecânica e pontuação), montados no construtor
@@ -195,7 +195,7 @@ export class Match {
     this.score = [0, 0];
     this.sets = [0, 0];
     this.setNumber = 1;
-    this.stats = { aces: 0, blocks: 0, longestRally: 0, points: [0, 0] };
+    this.stats = emptyStats(this.format === PRACTICE_FORMAT);
     this.servingTeam = this.random.rules.chance(0.5) ? TeamSide.HOME : TeamSide.AWAY;
     // registra o sacador inicial (moeda da partida) para alimentar a alternância entre sets
     this.firstServerOfSet = this.servingTeam;

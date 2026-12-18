@@ -82,3 +82,70 @@ test('a paralela livre destaca a atacante depois que a bola cai', async ({ page 
   await expect(page.locator('#score-main')).toHaveText('1 : 0');
   await expectNoBrowserProblems(problems, info);
 });
+
+test('conclui o treino, mostra alvos e pontos reais e começa outra sessão limpa', async ({
+  page,
+}, info) => {
+  const problems = collectBrowserProblems(page);
+  await page.goto('/?debug=1&tier=0&seed=13');
+  await page.locator('#btn-practice').click();
+  // Conclui uma série de verdade no mesmo Match. Só a apresentação entre ticks é dispensada.
+  const points = await page.evaluate(() => {
+    const { __match: game, __simulationClock } = window as unknown as {
+      __match: import('../../src/game/Match').Match;
+      __simulationClock: { tick: number };
+    };
+    let down = false;
+    const first = __simulationClock.tick;
+    for (let tick = first + 1; tick <= first + 36000 && game.state !== 'matchEnd'; tick++) {
+      const mode = game.view.guidance().mode;
+      const fire = mode === 'attack' && (game.cameraFrameSnapshot().contactIn ?? 2) < 0.267;
+      const change = fire !== down;
+      down = fire;
+      const time = (tick * 1000) / 60;
+      const direction = game.score[0] % 2 === 1 ? 1 : -1;
+      game.update(1 / 60, {
+        simulationTick: tick,
+        sampledAtMs: time,
+        actionDown: down,
+        cancellations: [],
+        actionEdges: change
+          ? [{ kind: down ? 'press' : 'release', source: 'keyboard', atMs: time, sequence: tick }]
+          : [],
+        screenAxis: { right: direction, up: 0 },
+        courtAxis: { x: 0, z: direction },
+      });
+    }
+    return game.score.join(' × ');
+  });
+  const result = page.locator('.training-result');
+  await expect(result.locator('.tagline')).toContainText(points);
+  await expect(result.locator('.stats')).toContainText('aproveitamento');
+  const map = result.locator('.attack-map');
+  await expect(map).toBeVisible();
+  const count = Number(await result.locator('.stats span').first().textContent());
+  expect(count).toBeGreaterThanOrEqual(5);
+  expect(
+    await map
+      .locator('[data-count]')
+      .evaluateAll((gs) => gs.reduce((n, g) => n + Number(g.getAttribute('data-count')), 0)),
+  ).toBe(count);
+  const next = result.getByRole('button', { name: 'Próximo ataque' });
+  const prev = result.getByRole('button', { name: 'Ataque anterior' });
+  await next.click();
+  await expect(map.locator('[data-count]')).toHaveCount(1);
+  await expect(result.locator('output')).toContainText(`1/${count} · `);
+  await expect(result.locator('.selected')).toHaveCount(1);
+  await prev.click();
+  await expect(result.locator('output')).toHaveText('Todos');
+  await prev.click();
+  await expect(result.locator('output')).toContainText(`${count}/${count} · `);
+  await page.setViewportSize({ width: 568, height: 320 });
+  await expect(page.locator('#btn-again')).toBeInViewport();
+  await expect(page.locator('#btn-end-menu')).toBeInViewport();
+  expect(await result.evaluate((p) => p.scrollWidth <= p.clientWidth)).toBe(true);
+  await page.locator('#btn-again').click();
+  await expect(page.locator('#hud')).toBeVisible();
+  await expect(page.locator('#score-main')).toHaveText('0 : 0');
+  await expectNoBrowserProblems(problems, info);
+});

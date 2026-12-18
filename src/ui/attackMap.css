@@ -1,0 +1,164 @@
+.training-result .tagline {
+  margin: 4px 0 16px;
+}
+.shot-chart {
+  display: flex;
+  gap: clamp(14px, 4vw, 32px);
+  align-items: center;
+  justify-content: center;
+  text-align: left;
+}
+.attack-map {
+  width: min(198px, 39%, 29vh);
+  height: auto;
+  font: 700 13px var(--display);
+  letter-spacing: 0.14em;
+}
+.shot-chart h2 {
+  font: italic 900 26px/1 var(--display);
+  text-transform: uppercase;
+  color: white;
+  letter-spacing: 0.02em;
+}
+.shot-chart ul {
+  display: grid;
+  gap: 7px;
+}
+.shot-chart li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #c8e2ff;
+}
+.shot-chart li svg {
+  width: 16px;
+}
+.shot-chart strong {
+  margin-left: auto;
+  min-width: 2em;
+  text-align: right;
+  color: white;
+}
+.training-result .stats {
+  margin: 18px auto;
+  width: min(100%, 420px);
+  gap: 8px;
+  justify-content: space-evenly;
+}
+.training-result .stats span {
+  font: italic 900 34px/1 var(--display);
+  margin-bottom: 3px;
+}
+.training-result .stats div {
+  color: #c8e2ff;
+  letter-spacing: 0;
+}
+.training-result #btn-again {
+  margin-top: 16px;
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  #menu .training-result {
+    width: min(740px, 96vw);
+    padding: 14px 18px;
+    display: grid;
+    grid-template-columns: 1.3fr 1fr;
+    column-gap: 20px;
+    align-items: center;
+  }
+  .training-result .attack-report {
+    grid-column: 1;
+    grid-row: 1 / 6;
+  }
+  .training-result .tagline {
+    margin: 0;
+    font-size: 13px;
+  }
+  #menu .panel.training-result .endtitle {
+    margin: 0;
+    font-size: 32px;
+  }
+  .training-result .attack-map {
+    width: min(42%, 44vh);
+  }
+  .training-result .stats {
+    margin: 14px 0 0;
+  }
+  .training-result .stats span {
+    font-size: 25px;
+  }
+  .training-result .stats div {
+    font-size: 11px;
+  }
+  #menu .training-result button {
+    margin-top: 8px;
+    padding: 9px 4px;
+    font-size: 16px;
+  }
+}
+@media (max-width: 620px) {
+  .shot-chart {
+    gap: 10px;
+  }
+  .shot-chart h2 {
+    font-size: 22px;
+  }
+  .shot-chart li {
+    gap: 3px;
+    font-size: 12px;
+  }
+  .shot-chart strong {
+    min-width: 1.1em;
+  }
+}
+
+.shot-chart li.selected {
+  color: white;
+  font-weight: 700;
+}
+.shot-chart .attack-map .plot text {
+  font-size: 13px;
+  letter-spacing: 0;
+}
+.inspect-shot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-top: 11px;
+}
+.inspect-shot output {
+  min-width: 90px;
+  font: 700 16px var(--display);
+  color: #75eeff;
+  text-align: center;
+  white-space: nowrap;
+}
+#menu .training-result .inspect-shot button {
+  background: #254566;
+  color: white;
+  padding: 0;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #3b638b;
+  border-radius: 4px;
+  margin: 0;
+  cursor: pointer;
+  font: bold 24px/1 var(--display);
+}
+#menu .training-result .inspect-shot button:hover {
+  background: #356189;
+}
+@media (max-width: 620px) {
+  .inspect-shot {
+    gap: 3px;
+  }
+  .inspect-shot output {
+    font-size: 14px;
+    min-width: 76px;
+  }
+  #menu .training-result .inspect-shot button {
+    width: 28px;
+    height: 31px;
+  }
+}

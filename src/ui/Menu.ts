@@ -553,19 +553,38 @@ export class Menu {
   showVictory(homeWon: boolean, stats: MatchStats, scoreline: string, practice = false): void {
     this.clearCountdown();
     this.root.style.display = 'flex';
+    const report = stats.practice;
     this.root.innerHTML = `
-      <div class="panel">
+      <div class="panel ${report ? 'training-result' : ''}">
         <h1 class="endtitle ${homeWon ? 'win' : 'lose'}">${homeWon ? '🏆 VITÓRIA!' : 'DERROTA'}</h1>
-        <p class="tagline">${practice ? 'Treino de ataque' : 'Sets'} ${scoreline}</p>
-        <div class="stats">
+        <p class="tagline">${practice ? 'Treino de ataque · ' + stats.points.join(' × ') : 'Sets ' + scoreline}</p>
+        ${
+          report
+            ? `<div class="attack-report"><div class="stats">
+          <div><span>${report.attempts.length}</span>ataques</div>
+          <div><span>${report.attempts.length ? Math.round((100 * report.points) / report.attempts.length) : 0}%</span>aproveitamento</div>
+          <div><span>${report.fastest || '—'}</span>km/h · máxima</div>
+        </div></div>`
+            : `<div class="stats">
           <div><span>${stats.points[0]}</span>seus pontos</div>
           <div><span>${stats.aces}</span>aces</div>
           <div><span>${stats.blocks}</span>bloqueios</div>
           <div><span>${stats.longestRally}</span>maior rally</div>
-        </div>
+        </div>`
+        }
         <button id="btn-again" class="big-btn">${practice ? 'REPETIR TREINO' : 'JOGAR DE NOVO'}</button>
         <button id="btn-end-menu" class="ghost-btn">MENU PRINCIPAL</button>
       </div>`;
+
+    const result = this.root.querySelector<HTMLElement>('.attack-report');
+    if (report && result && report.attempts.length) {
+      // Mesmo sem carregar o diagrama, os números e as ações já estão visíveis.
+      void import('./AttackMap')
+        .then(({ drawAttackMap }) => {
+          if (result.isConnected) drawAttackMap(result, report);
+        })
+        .catch(() => {});
+    }
     this.offerReplay(() => this.showVictory(homeWon, stats, scoreline, practice));
     this.root.querySelector('#btn-end-menu')!.addEventListener('click', () => this.showTitle());
     // Revanche in-place (5A): preserva dificuldade/formato escolhidos, sem recarregar a página.
