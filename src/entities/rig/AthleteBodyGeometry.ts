@@ -1,7 +1,7 @@
 // Malha própria em metros, no espaço de repouso da atleta. Silhueta, tecido, tênis, rosto
 // e penteado são seções contínuas. As cinco regiões mantêm as cores e sombras independentes.
-import type { BufferGeometry } from 'three';
-import type { AthleteJointName } from './AthleteSkeleton';
+import { Float32BufferAttribute, type BufferGeometry } from 'three';
+import { ATHLETE_REST_POSE, type AthleteJointName } from './AthleteSkeleton';
 import { ProfileMesh } from './ProfileMesh';
 
 export type BodyRegion = 'skin' | 'jersey' | 'shorts' | 'shoes' | 'hair';
@@ -22,7 +22,7 @@ const RIM = 0xdcefff;
 const ACCENT = 0xfce555;
 const WHITE = 0xffffff;
 
-function torso({ skin, jersey, shorts, shoes }: Surfaces): void {
+function torso({ skin, jersey, shoes }: Surfaces): void {
   // A gola e o recorte lateral acompanham o tórax. A barra fica presa ao quadril.
   jersey.loft(
     'chest',
@@ -75,18 +75,40 @@ function torso({ skin, jersey, shorts, shoes }: Surfaces): void {
       },
     },
   );
-  shorts.loft(
+}
+
+function uniformShorts(shorts: ProfileMesh): void {
+  const belt = shorts.loft(
     'hips',
     [
-      [-0.109, 0.152, 0.088, -0.01, 0xadb5c9],
-      [-0.073, 0.188, 0.116, -0.011],
-      [-0.028, 0.199, 0.122, -0.009],
+      [-0.042, 0.201, 0.123, -0.009],
+      [-0.006, 0.193, 0.121, -0.006],
       [0.027, 0.184, 0.112, -0.004],
       [0.055, 0.162, 0.107, 0, 0x9fa5c6],
       [0.067, 0.16, 0.104],
     ],
-    14,
+    16,
+    { cap: 'top' },
   );
+  const cuff = (leg: 'thighL' | 'thighR', sign: number) =>
+    shorts.loft(
+      leg,
+      [
+        [-0.17, 0.087, 0.094, 0.005, 0xadb3c9],
+        [-0.152, 0.092, 0.1, 0.005],
+        [-0.104, 0.097, 0.107, 0.001, WHITE, [leg, 'hips', 0.14]],
+        [-0.063, 0.098, 0.109, -0.005, WHITE, [leg, 'hips', 0.38]],
+      ],
+      12,
+      {
+        cap: 'bottom',
+        shape(p, c, i, s) {
+          if (s * sign > 0.94) c.multiplyScalar(1.45);
+          if (i === 3) p.y -= 0.017 * Math.max(0, -s * sign);
+        },
+      },
+    ).last;
+  shorts.joinShorts(belt.first, cuff('thighL', 1), cuff('thighR', -1));
 }
 
 function arms({ skin, jersey, shoes }: Surfaces, side: 'R' | 'L'): void {
@@ -188,31 +210,10 @@ function arms({ skin, jersey, shoes }: Surfaces, side: 'R' | 'L'): void {
   );
 }
 
-function legs({ skin, shorts, shoes }: Surfaces, side: 'R' | 'L'): void {
-  const sign = side === 'L' ? 1 : -1;
+function legs({ skin, shoes }: Surfaces, side: 'R' | 'L'): void {
   const thigh = `thigh${side}` as const;
   const shin = `shin${side}` as const;
   const foot = `foot${side}` as const;
-  const seam = (
-    p: { x: number },
-    color: { multiplyScalar(n: number): unknown },
-    _i: number,
-    s: number,
-  ) => {
-    if (s * sign > 0.92) color.multiplyScalar(1.75);
-  };
-  shorts.loft(
-    thigh,
-    [
-      [-0.17, 0.087, 0.094, 0.005, 0xadb3c9],
-      [-0.152, 0.092, 0.1, 0.005],
-      [-0.091, 0.1, 0.109, 0.001, WHITE, [thigh, 'hips', 0.2]],
-      [-0.037, 0.101, 0.108, -0.005, WHITE, [thigh, 'hips', 0.53]],
-      [0.024, 0.089, 0.088, -0.008, WHITE, [thigh, 'hips', 0.92]],
-    ],
-    10,
-    { shape: seam },
-  );
   skin.loft(
     thigh,
     [
@@ -290,8 +291,8 @@ function head({ skin, hair, shoes }: Surfaces, style: AthleteHairstyle): void {
   );
   for (const sign of [-1, 1]) {
     skin.oval('head', [0.085 * sign, -0.012, 0.003], [0.011, 0.025, 0.016], 0xf1c0ac, 6);
-    shoes.oval('head', [0.032 * sign, 0.005, 0.093], [0.0155, 0.0068, 0.004], 0xe7dfcf, 6);
-    shoes.oval('head', [0.032 * sign, 0.0058, 0.096], [0.006, 0.006, 0.0035], 0x20162a, 6);
+    shoes.oval('head', [0.032 * sign, 0.005, 0.093], [0.015, 0.0064, 0.004], 0xc8bac0, 8);
+    shoes.oval('head', [0.032 * sign, 0.0058, 0.096], [0.0075, 0.0068, 0.0035], 0x241626, 8);
     shoes.oval('head', [0.032 * sign - 0.002, 0.0085, 0.099], [0.0016, 0.0016, 0.0014], WHITE, 5);
     shoes.loft(
       'head',
@@ -318,7 +319,8 @@ function head({ skin, hair, shoes }: Surfaces, style: AthleteHairstyle): void {
     ],
     6,
   );
-  skin.oval('head', [0, -0.047, 0.096], [0.022, 0.004, 0.004], 0xb05257, 6);
+  shoes.oval('head', [0, -0.047, 0.095], [0.0225, 0.004, 0.004], 0x852f3a, 12);
+  shoes.oval('head', [0, -0.046, 0.089], [0.0178, 0.002, 0.001], 0xfff7eb, 12);
   hair.loft(
     'head',
     [
@@ -383,6 +385,37 @@ function head({ skin, hair, shoes }: Surfaces, style: AthleteHairstyle): void {
   );
 }
 
+/** Duas expressões esculpidas no repouso, antes da deformação pelos ossos.
+ * Os olhos e a boca compartilham o material dos detalhes brancos do uniforme. */
+function expressions(g: BufferGeometry, first: number, height: number, width: number): void {
+  const positions = g.getAttribute('position');
+  const colors = g.getAttribute('color');
+  const smile = new Float32Array(positions.count * 3);
+  const blink = new Float32Array(positions.count * 3);
+  for (let i = first; i < positions.count; i++) {
+    const x = positions.getX(i) / width;
+    const y = positions.getY(i) / height - ATHLETE_REST_POSE.head[1];
+    const z = positions.getZ(i) / width;
+    if (z < 0.07) continue;
+    if (y < -0.03) {
+      const tooth = colors.getX(i) > 0.7;
+      const curve = (x / 0.023) ** 2;
+      smile[i * 3] = x * 0.26 * width;
+      smile[i * 3 + 1] = height * (0.012 * curve + (y + 0.047) * (tooth ? 1.4 : 1.25));
+      smile[i * 3 + 2] = width * ((tooth ? 0.012 : 0.001) - 0.004 * curve);
+    } else if (y < 0.014) {
+      blink[i * 3 + 1] = height * (0.005 - y) * 0.93;
+      blink[i * 3 + 2] = -0.001 * width;
+      smile[i * 3 + 1] = height * (0.005 - y) * 0.23;
+    } else smile[i * 3 + 1] = 0.004 * height;
+  }
+  g.morphTargetsRelative = true;
+  g.morphAttributes.position = [
+    new Float32BufferAttribute(smile, 3),
+    new Float32BufferAttribute(blink, 3),
+  ];
+}
+
 export function buildAthleteBodyParts(
   boneIndex: Readonly<Record<AthleteJointName, number>>,
   options: AthleteBodyOptions,
@@ -396,13 +429,17 @@ export function buildAthleteBodyParts(
     hair: mesh(),
   };
   torso(surfaces);
+  uniformShorts(surfaces.shorts);
   for (const side of ['L', 'R'] as const) {
     arms(surfaces, side);
     legs(surfaces, side);
   }
+  const face = surfaces.shoes.count;
   head(surfaces, options.hairstyle);
-  return (Object.keys(surfaces) as BodyRegion[]).map((region) => ({
-    region,
-    geometry: surfaces[region].buildGeometry(),
-  }));
+  return (Object.keys(surfaces) as BodyRegion[]).map((region) => {
+    const geometry = surfaces[region].buildGeometry();
+    if (region === 'shoes')
+      expressions(geometry, face, options.heightScale ?? 1, options.buildScale ?? 1);
+    return { region, geometry };
+  });
 }

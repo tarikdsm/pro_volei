@@ -20,6 +20,7 @@ type Ring = [
 ];
 
 interface ProfileOptions {
+  cap?: 'top' | 'bottom';
   x?: number;
   y?: number;
   z?: number;
@@ -46,7 +47,11 @@ export class ProfileMesh {
     private readonly build: number,
   ) {}
 
-  loft(bone: AthleteJointName, rings: Ring[], sides = 12, options: ProfileOptions = {}): void {
+  get count(): number {
+    return this.positions.length / 3;
+  }
+
+  loft(bone: AthleteJointName, rings: Ring[], sides = 12, options: ProfileOptions = {}) {
     const [x, y, z] = ATHLETE_REST_POSE[bone];
     const first = this.positions.length / 3;
     const { point, tint } = this;
@@ -79,8 +84,28 @@ export class ProfileMesh {
     }
     const last = first + (rings.length - 1) * sides;
     for (let i = 1; i < sides - 1; i++) {
-      this.indices.push(first, first + i + 1, first + i, last, last + i, last + i + 1);
+      if (options.cap !== 'top') this.indices.push(first, first + i + 1, first + i);
+      if (options.cap !== 'bottom') this.indices.push(last, last + i, last + i + 1);
     }
+    return { first, last };
+  }
+
+  /** Uma só malha fechada: 8 arestas externas de cada perna encontram a cintura.
+   * As 4 internas se conectam entre si. Compartilhar os vértices evita um degrau
+   * no quadril quando os ossos das coxas giram em sentidos opostos. */
+  joinShorts(belt: number, left: number, right: number): void {
+    const l = (i: number) => left + (i % 12);
+    const r = (i: number) => right + (i % 12);
+    for (let i = 0; i < 16; i++) {
+      const a = i < 8 ? l : r;
+      const k = i < 8 ? i + 11 : i - 3;
+      const up = belt + i;
+      this.indices.push(a(k), a(k + 1), up, a(k + 1), belt + ((i + 1) % 16), up);
+    }
+    for (let i = 0; i < 4; i++) {
+      this.indices.push(l(7 + i), l(8 + i), r(5 - i), l(8 + i), r(4 - i), r(5 - i));
+    }
+    this.indices.push(r(1), l(11), belt, l(7), r(5), belt + 8);
   }
 
   /** Detalhe oval com curvatura em quatro seções. */

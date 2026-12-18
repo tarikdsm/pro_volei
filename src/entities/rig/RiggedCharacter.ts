@@ -69,6 +69,7 @@ export class RiggedCharacter implements CharVisual {
   private celebrationY = 0;
   private readonly phaseSeed: number;
   private cheerTurn = 0;
+  private expression?: number[];
 
   // Locomoção direcional (Fase 4B); sem setPlanarMotion cai no legado moveSpeed-para-frente.
   private planarForward = 0;
@@ -132,6 +133,7 @@ export class RiggedCharacter implements CharVisual {
     for (const part of parts) {
       materials[part.region].vertexColors = true;
       const mesh = new THREE.SkinnedMesh(part.geometry, materials[part.region]);
+      if (part.region === 'shoes') this.expression = mesh.morphTargetInfluences;
       // Bind com matriz identidade: os vértices já estão no espaço de mundo do rest pose.
       mesh.bind(this.rig.skeleton, new THREE.Matrix4());
       // Ossos em movimento invalidam o bounding do rest pose; a atleta está sempre em quadro
@@ -247,6 +249,11 @@ export class RiggedCharacter implements CharVisual {
       p.rShX -= bob;
     }
     const cheering = this.action === 'celebrate' && this.jumpY <= 0;
+    if (this.expression) {
+      const blinkTime = (this.idleClock + this.phaseSeed) % 3.51;
+      this.expression[0] += ((cheering ? 1 : 0) - this.expression[0]) * (1 - Math.exp(-11 * dt));
+      this.expression[1] = Math.max(0, 1 - Math.abs(blinkTime - 0.07) / 0.07);
+    }
     const turn = cheering ? this.cheerTurn : 0;
     this.body.rotation.y += (turn - this.body.rotation.y) * (1 - Math.exp(-10 * dt));
     this.celebrationY = cheering ? p.bounceY : 0;

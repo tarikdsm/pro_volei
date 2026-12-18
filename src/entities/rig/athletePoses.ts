@@ -325,12 +325,15 @@ export function poseFor(
       // Duas mãos ao alto, braços abertos ou punho direito puxado ao peito.
       const raise = lift * (1 - 0.86 * settle);
       const pump = pull * (1 - settle);
-      p.lShX = 0.28 + (style === 0 ? 2.42 : 0.55) * raise - (style === 0 ? 1.06 : 0.24) * pump;
-      p.rShX = 0.28 + (style === 1 ? 0.74 : 2.48) * raise - (style === 1 ? 0.28 : 1.34) * pump;
-      p.lShZ = (style === 1 ? 1.12 : 0.44) * raise;
+      p.lShX =
+        0.28 +
+        (style === 0 ? 2.42 : style === 1 ? 1.83 : 0.55) * raise -
+        (style === 0 ? 1.06 : 0.24) * pump;
+      p.rShX = 0.28 + (style === 1 ? 1.52 : 2.48) * raise - (style === 1 ? 0.28 : 1.34) * pump;
+      p.lShZ = (style === 1 ? 0.78 : 0.44) * raise;
       p.rShZ = -p.lShZ;
-      p.lElX = -0.26 - 0.69 * pump;
-      p.rElX = -0.25 - (style === 2 ? 1.48 : 0.65) * pump;
+      p.lElX = -0.26 - 0.69 * pump - (style === 1 ? 0.41 * raise : 0);
+      p.rElX = -0.25 - (style === 2 ? 1.48 : 0.65) * pump - (style === 1 ? 0.58 * raise : 0);
       break;
     }
     case 'dejected': {

@@ -6,6 +6,7 @@ import {
   Matrix4,
   MeshBasicMaterial,
   PerspectiveCamera,
+  SkinnedMesh,
   Vector3,
 } from 'three';
 import { describe, expect, it } from 'vitest';
@@ -14,6 +15,19 @@ import { ReplayTape } from './ReplayTape';
 import { ANGLES, frameReplay } from './ReplayCamera';
 
 describe('replay em memória', () => {
+  it('interpola expressões sem deixar o sorriso da comemoração no lance', () => {
+    const mesh = new SkinnedMesh();
+    const weights = [0, 1];
+    mesh.morphTargetInfluences = weights;
+    const tape = new ReplayTape([mesh], []);
+    tape.capture('rally', 1);
+    weights[0] = 1;
+    weights[1] = 0;
+    tape.capture('point', 1.5);
+    tape.present(0.125, () => expect(weights).toEqual([0.25, 0.75]));
+    expect(weights).toEqual([1, 0]);
+  });
+
   it('interpola poses, bola e sombras sem alterar o quadro que ficou na pausa', () => {
     const root = new Group();
     const hand = new Bone();

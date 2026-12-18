@@ -1,4 +1,4 @@
-import { Bone, Group, InstancedMesh, Quaternion, Vector3, type Object3D } from 'three';
+import { Bone, Group, InstancedMesh, Quaternion, SkinnedMesh, Vector3, type Object3D } from 'three';
 import { REPLAY } from '../../core/constants';
 
 type Samples = Float32Array | Float64Array;
@@ -9,6 +9,7 @@ const CAPACITY = REPLAY.seconds * REPLAY.hz + 1;
 export class ReplayTape {
   private readonly nodes: Object3D[] = [];
   private readonly instances: InstancedMesh[] = [];
+  private readonly expressions: number[][] = [];
   private readonly frames: Float32Array[] = [];
   private readonly stamps = new Float64Array(CAPACITY);
   private readonly original: Float64Array;
@@ -31,6 +32,10 @@ export class ReplayTape {
     for (const root of roots) {
       root.traverse((node) => {
         if (node === root || node instanceof Group || node instanceof Bone) this.nodes.push(node);
+        if (node instanceof SkinnedMesh && node.morphTargetInfluences?.length) {
+          this.expressions.push(node.morphTargetInfluences);
+          extra += node.morphTargetInfluences.length;
+        }
         // Sombras de contato do time. As instâncias só têm escala variável e translação.
         if (node instanceof InstancedMesh) {
           this.instances.push(node);
@@ -144,6 +149,10 @@ export class ReplayTape {
       data.set(mesh.instanceMatrix.array, i);
       i += mesh.instanceMatrix.array.length;
     }
+    for (const weights of this.expressions) {
+      data.set(weights, i);
+      i += weights.length;
+    }
   }
 
   private apply(a: Samples, b: Samples, ratio: number): void {
@@ -164,6 +173,9 @@ export class ReplayTape {
       const data = mesh.instanceMatrix.array;
       for (let j = 0; j < data.length; j++, i++) data[j] = a[i] + (b[i] - a[i]) * ratio;
       mesh.instanceMatrix.needsUpdate = true;
+    }
+    for (const weights of this.expressions) {
+      for (let j = 0; j < weights.length; j++, i++) weights[j] = a[i] + (b[i] - a[i]) * ratio;
     }
   }
 }

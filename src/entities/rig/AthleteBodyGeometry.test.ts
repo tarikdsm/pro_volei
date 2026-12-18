@@ -5,6 +5,42 @@ import { buildAthleteBodyParts } from './AthleteBodyGeometry';
 describe('buildAthleteBodyParts', () => {
   const rig = buildAthleteSkeleton();
 
+  it('a cintura e as pernas formam uma única superfície fechada e orientada', () => {
+    const parts = buildAthleteBodyParts(rig.boneIndex, { hairstyle: 'short' });
+    const shorts = parts.find((p) => p.region === 'shorts')!.geometry;
+    const indices = shorts.getIndex()!.array;
+    const edges = new Set<string>();
+    for (let i = 0; i < indices.length; i += 3) {
+      for (let j = 0; j < 3; j++) {
+        const edge = indices[i + j] + ':' + indices[i + ((j + 1) % 3)];
+        expect(edges.has(edge), edge).toBe(false);
+        edges.add(edge);
+      }
+    }
+    for (const edge of edges)
+      expect(edges.has(edge.split(':').reverse().join(':')), edge).toBe(true);
+    // Característica de Euler de uma superfície esférica, sem regiões soltas.
+    expect(shorts.getAttribute('position').count - edges.size / 2 + indices.length / 3).toBe(2);
+  });
+
+  it('os dois alvos faciais afetam somente detalhes da cabeça', () => {
+    const parts = buildAthleteBodyParts(rig.boneIndex, { hairstyle: 'long', heightScale: 1.13 });
+    const mesh = parts.find((p) => p.region === 'shoes')!.geometry;
+    const joints = mesh.getAttribute('skinIndex');
+    expect(mesh.morphAttributes.position).toHaveLength(2);
+    for (const target of mesh.morphAttributes.position!) {
+      let moved = 0;
+      for (let i = 0; i < target.count; i++) {
+        const length = Math.hypot(target.getX(i), target.getY(i), target.getZ(i));
+        if (length === 0) continue;
+        expect(length).toBeLessThan(0.024);
+        expect(joints.getX(i)).toBe(rig.boneIndex.head);
+        moved++;
+      }
+      expect(moved).toBeGreaterThan(40);
+    }
+  });
+
   it('produz as cinco regiões, transições de articulação e pesos normalizados', () => {
     const parts = buildAthleteBodyParts(rig.boneIndex, { hairstyle: 'ponytail' });
     expect(parts.map((part) => part.region).sort()).toEqual([

@@ -92,7 +92,8 @@ export class Arena {
       const right = new THREE.Vector3(1, 0, 0).applyQuaternion(q);
       const back = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
       this.standsInfo.push({
-        origin: position.clone(),
+        // Senta a primeira fileira dentro do degrau. Os joelhos ficam atrás do LED.
+        origin: position.clone().addScaledVector(back, stepD * 0.3),
         right,
         up: new THREE.Vector3(back.x * stepD, stepH, back.z * stepD),
         rows,
