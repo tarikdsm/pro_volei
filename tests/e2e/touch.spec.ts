@@ -25,7 +25,7 @@ test('portrait pausa com a área de menu e landscape retoma automaticamente', as
 
   // §7.1: partida em portrait = pausa com área de menu (girar + novo jogo + sair)
   await expect(page.locator('#portrait-break')).toBeVisible();
-  await expect(page.locator('#portrait-break')).toContainText('Gire o celular');
+  await expect(page.locator('#portrait-break')).toContainText('Gire a tela');
   await expect(page.getByRole('button', { name: 'NOVO JOGO' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'SAIR', exact: true })).toBeVisible();
   await expect(page.locator('#touch-controls')).toBeHidden();
@@ -283,15 +283,18 @@ test('pausa na horizontal volta à capa e permite treinar uma cortada com dois d
   await page.goto('/?debug=1&touch=1&tier=0&seed=13');
   await page.getByRole('button', { name: 'Pausar partida' }).tap();
   await expect(page.locator('#menu')).toContainText('PAUSA');
+  await expect(page.locator('#touch-controls')).toBeHidden();
   const frozen = await readSimulationClock(page);
   await page.getByRole('button', { name: 'COMANDOS' }).tap();
   await expect(page.locator('#menu')).toContainText('Lado esquerdo');
+  await expect(page.locator('#btn-controls-back')).toBeInViewport({ ratio: 1 });
   await page.getByRole('button', { name: 'VOLTAR' }).tap();
   await page.getByRole('button', { name: 'SAIR PARA O MENU' }).tap();
   await expect(page.locator('.title-panel')).toBeVisible();
   expect((await readSimulationClock(page)).tick).toBe(frozen.tick);
   await page.getByRole('button', { name: 'TREINO', exact: true }).tap();
   await expect(page.locator('#meter')).toBeHidden();
+  await expect(page.locator('#score-sets')).toHaveText('TREINO · 5 PTS');
   const guide = page.locator('#play-guide');
   const cdp = await page.context().newCDPSession(page);
   const stick = { x: 700, y: 240, id: 1 };
@@ -327,4 +330,16 @@ test('pausa na horizontal volta à capa e permite treinar uma cortada com dois d
   await page.locator('#replay-back').tap();
   await expect(page.locator('#btn-resume')).toBeVisible();
   await expectNoBrowserProblems(problems, info);
+});
+
+test('pausa de rotação expõe os atalhos e o guia em tela de 320 por 568', async ({ page }) => {
+  await page.goto('/?touch=1&tier=0');
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expect(page.locator('#btn-quit-portrait')).toBeInViewport({ ratio: 1 });
+  await page.locator('#btn-controls').tap();
+  await expect(page.locator('#btn-controls-back')).toBeInViewport({ ratio: 1 });
+  const guide = page.locator('.guide-scroll');
+  expect(await guide.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await page.locator('#btn-controls-back').tap();
+  await expect(page.locator('#btn-options-portrait')).toBeInViewport({ ratio: 1 });
 });

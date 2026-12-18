@@ -8,6 +8,20 @@ export function nextFocusIndex(length: number, current: number, key: string): nu
   return Math.max(0, Math.min(length - 1, current + direction));
 }
 
+/** Um único botão de saída fica fixo. As setas percorrem o texto do guia
+ * também quando o dispositivo não produz eventos de rolagem do navegador. */
+function scrollGuide(root: HTMLElement, key: string): boolean {
+  const panel = root.querySelector<HTMLElement>('.guide-scroll');
+  if (!panel) return false;
+  const fraction =
+    key === 'ArrowDown' || key === 'down' ? 1 : key === 'ArrowUp' || key === 'up' ? -1 : 0;
+  if (fraction) panel.scrollTop += fraction * Math.min(90, panel.clientHeight / 3);
+  else if (key === 'Home') panel.scrollTop = 0;
+  else if (key === 'End') panel.scrollTop = panel.scrollHeight;
+  else return false;
+  return true;
+}
+
 export function bindMenuFocusNavigation(root: HTMLElement, onEscape: () => void): () => void {
   const listener = (event: KeyboardEvent): void => {
     if (getComputedStyle(root).display === 'none') return;
@@ -15,6 +29,10 @@ export function bindMenuFocusNavigation(root: HTMLElement, onEscape: () => void)
       event.preventDefault();
       event.stopImmediatePropagation();
       if (!event.repeat) onEscape();
+      return;
+    }
+    if (scrollGuide(root, event.key)) {
+      event.preventDefault();
       return;
     }
     const controls = Array.from(
@@ -28,6 +46,8 @@ export function bindMenuFocusNavigation(root: HTMLElement, onEscape: () => void)
       event.preventDefault();
       return;
     }
+    if (document.activeElement?.classList.contains('guide-scroll') && event.code === 'Space')
+      return;
     if (event.code === 'Space' || event.key === 'Enter') {
       if (current < 0 || event.code === 'Space') {
         event.preventDefault();
@@ -59,6 +79,7 @@ export function navigatePad(
   back: () => void,
 ): void {
   if (command === 'back' || command === 'pause') return back();
+  if (scrollGuide(root, command)) return;
   const controls = Array.from(
     root.querySelectorAll<HTMLElement>('button:enabled, input:enabled'),
   ).filter((control) => control.offsetParent !== null);

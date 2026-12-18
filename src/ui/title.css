@@ -251,7 +251,30 @@ body[data-gamepad='xbox'] .device-strip .xbox {
   line-height: 1.05;
 }
 #portrait-break {
-  padding: 22px;
+  padding: clamp(14px, 4vh, 24px);
+}
+.portrait-tools {
+  display: grid;
+  gap: 0 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-height: 680px) {
+  #portrait-break {
+    --gap: 10px;
+  }
+  #portrait-break h2 {
+    font-size: 26px;
+    line-height: 1.1;
+  }
+  #portrait-break .tagline {
+    font-size: 13px;
+    letter-spacing: 0;
+    margin: 6px 0 14px;
+  }
+  #portrait-break #btn-new {
+    margin-top: 8px;
+    padding: 10px;
+  }
 }
 #portrait-break .big-btn {
   margin-top: 16px;
@@ -259,11 +282,46 @@ body[data-gamepad='xbox'] .device-strip .xbox {
 #portrait-break .ghost-btn {
   margin-top: 7px;
 }
-.controls-panel {
+#menu .controls-panel {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   width: min(680px, 96vw);
   text-align: left;
   color: #dceaff;
   padding: clamp(14px, 3vw, 34px);
+}
+.guide-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 12px;
+}
+#menu .guide-heading .endtitle {
+  margin: 0;
+  font-size: clamp(25px, 5.4vw, 42px);
+  letter-spacing: 0.05em;
+}
+#menu #btn-controls-back {
+  width: auto;
+  font-size: 18px;
+  margin: 0;
+  min-height: 44px;
+  padding: 8px 18px;
+  letter-spacing: 0.075em;
+}
+.guide-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--aqua) #0d2642;
+  scrollbar-width: thin;
+  padding-right: 6px;
+}
+.guide-scroll:focus-visible {
+  outline: 2px solid var(--aqua);
+  outline-offset: 2px;
 }
 .controls-panel p {
   font-size: 13px;
@@ -273,7 +331,7 @@ body[data-gamepad='xbox'] .device-strip .xbox {
   border-collapse: collapse;
   font-size: clamp(12px, 1.6vw, 15px);
   width: 100%;
-  margin: 18px 0 9px;
+  margin: 0 0 9px;
 }
 .controls-panel :is(td, th) {
   border-bottom: 1px solid #ffffff2b;
@@ -281,6 +339,17 @@ body[data-gamepad='xbox'] .device-strip .xbox {
 }
 .controls-panel th {
   color: var(--aqua);
+}
+@media (max-width: 420px) {
+  #menu .controls-panel {
+    padding: 12px;
+  }
+  .controls-panel :is(td, th) {
+    padding: 6px 2px;
+  }
+  .guide-scroll {
+    padding-right: 2px;
+  }
 }
 .controls-panel ol {
   list-style: none;

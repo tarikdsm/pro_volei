@@ -382,14 +382,16 @@ export class Menu {
     this.root.style.display = 'flex';
     this.root.innerHTML = `
       <div class="panel" id="portrait-break">
-        <h2>↻ Gire o celular</h2>
+        <h2>↻ Gire a tela</h2>
         <p class="tagline">a partida continua na horizontal</p>
         ${matchChoices(this.difficulty, this.format)}
         <button id="btn-new" class="big-btn">NOVO JOGO</button>
-        <button id="btn-practice-portrait" class="ghost-btn">TREINO</button>
-        <button id="btn-visual-portrait" class="ghost-btn">VISUAL</button>
-        <button id="btn-options-portrait" class="ghost-btn">OPÇÕES</button>
-        <button id="btn-controls" class="ghost-btn">COMANDOS</button>
+        <div class="portrait-tools">
+          <button id="btn-practice-portrait" class="ghost-btn">TREINO</button>
+          <button id="btn-visual-portrait" class="ghost-btn">VISUAL</button>
+          <button id="btn-options-portrait" class="ghost-btn">OPÇÕES</button>
+          <button id="btn-controls" class="ghost-btn">COMANDOS</button>
+        </div>
         <button id="btn-quit-portrait" class="ghost-btn">SAIR</button>
       </div>`;
     this.bindOpts();

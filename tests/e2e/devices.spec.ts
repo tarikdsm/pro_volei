@@ -142,6 +142,31 @@ test('teclado acessa o guia, retorna com foco e aciona a opção com Espaço', a
   await expect(page.locator('#opt-diff button').first()).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('guia em janela baixa rola com a cruzeta e o teclado sem perder o botão de voltar', async ({
+  page,
+}) => {
+  const { button } = await controller(page, 'Xbox');
+  await page.setViewportSize({ width: 640, height: 360 });
+  await page.goto('/?tier=0');
+  await page.locator('#btn-controls').click();
+  const guide = page.locator('.guide-scroll');
+  const back = page.locator('#btn-controls-back');
+  await expect(back).toBeInViewport({ ratio: 1 });
+  const start = await back.boundingBox();
+  const offset = () => guide.evaluate((el) => el.scrollTop);
+  await button(13, 1);
+  await expect.poll(offset).toBeGreaterThan(0);
+  await button(13, 0);
+  await page.keyboard.press('Home');
+  await expect.poll(offset).toBe(0);
+  await page.keyboard.press('End');
+  await expect(guide.locator('li').last()).toBeInViewport();
+  expect(await back.boundingBox()).toEqual(start);
+  await button(1, 1);
+  await expect(page.locator('#btn-controls')).toBeFocused();
+  await button(1, 0);
+});
+
 test('DualSense conduz a recepção e o levantamento e finaliza com R2 e vibração', async ({
   page,
 }, info) => {

@@ -9,6 +9,7 @@ import { Referee } from './world/Referee';
 import { Ball } from './entities/Ball';
 import { Effects } from './systems/Effects';
 import { CameraDirector } from './systems/CameraDirector';
+import { PRACTICE_FORMAT } from './game/mechanics/AttackPractice';
 import { Match, type MatchStats } from './game/Match';
 import { CursorProjection } from './systems/camera/CursorProjection';
 import { GamepadInput } from './core/input/GamepadInput';
@@ -376,7 +377,15 @@ const match = new Match(
       markCameraLayoutDirty();
     },
     setScore: (h, a, hs, as, n, sv) => {
-      hud.setScore(h, a, hs, as, n, sv);
+      hud.setScore(
+        h,
+        a,
+        hs,
+        as,
+        n,
+        sv,
+        activeMatchMode === 'practice' ? PRACTICE_FORMAT.pointsPerSet : undefined,
+      );
       markCameraLayoutDirty();
     },
     serveMeter: (v, val) => {
@@ -413,7 +422,6 @@ const match = new Match(
       activatePwaUpdateIfSafe();
       updateTouchOrientationPresentation();
       hud.show(false);
-      touch?.show(false);
       if (activeMatchMode === 'practice') {
         lastCupResult = null;
         lastVictory = { homeWon, stats, scoreline };
@@ -646,7 +654,6 @@ function startConfiguredMatch(
   appState = nextAppState(appState, 'start');
   activatePwaUpdateIfSafe();
   hud.show(true);
-  touch?.show(true);
   if (debugEnabled) {
     debugJournal = new RallyJournal({
       seed: matchSeed,
@@ -697,7 +704,6 @@ menu.onTitle = () => {
   audio.setScene('menu');
   audio.resume();
   hud.show(false);
-  touch?.show(false);
   updateTouchOrientationPresentation();
   activatePwaUpdateIfSafe();
   markCameraLayoutDirty();
@@ -793,6 +799,7 @@ function cancelGameplayInput(reason: 'pause' | 'portrait' | 'recovery'): void {
 
 function updateTouchOrientationPresentation(): void {
   const blockingGameplay = portraitBlocked && appState === 'playing';
+  touch?.show(appState === 'playing' && !portraitBlocked);
   document.body.classList.toggle('portrait-blocked', blockingGameplay);
 }
 

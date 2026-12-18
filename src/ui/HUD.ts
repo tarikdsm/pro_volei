@@ -106,9 +106,19 @@ export class HUD {
     this.fpsEl.classList.toggle('bad', fps < 30);
   }
 
-  setScore(h: number, a: number, hs: number, as: number, setNum: number, serving: TeamSide): void {
+  setScore(
+    h: number,
+    a: number,
+    hs: number,
+    as: number,
+    setNum: number,
+    serving: TeamSide,
+    practiceTarget?: number,
+  ): void {
     this.scoreEl.textContent = `${h} : ${a}`;
-    this.root.querySelector('#score-sets')!.textContent = `SET ${setNum} · ${hs} — ${as}`;
+    this.root.querySelector('#score-sets')!.textContent = practiceTarget
+      ? `TREINO · ${practiceTarget} PTS`
+      : `SET ${setNum} · ${hs} — ${as}`;
     (this.root.querySelector('#serve-home') as HTMLElement).style.opacity =
       serving === TeamSide.HOME ? '1' : '0.12';
     (this.root.querySelector('#serve-away') as HTMLElement).style.opacity =

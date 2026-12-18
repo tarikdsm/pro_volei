@@ -125,13 +125,6 @@ html[data-motion='reduced'] #play-guide.focus {
 body[data-match-mode='practice'] #scoreboard .serve-dot {
   visibility: hidden;
 }
-body[data-match-mode='practice'] #score-sets {
-  font-size: 0;
-}
-body[data-match-mode='practice'] #score-sets::after {
-  content: 'TREINO · 5 PTS';
-  font-size: 10px;
-}
 @media (max-height: 500px) {
   #play-guide .timing {
     padding: 4px 10px;

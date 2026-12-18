@@ -60,25 +60,29 @@ export function titleScreen(difficulty: number, format: number, touch: boolean):
 
 export function controlGuide(): string {
   return `<div class="panel controls-panel">
-    <h1 class="endtitle">COMANDOS</h1>
-    <table>
-      <thead><tr><th>Dispositivo</th><th>Direção</th><th>Ação</th><th>Pausa</th></tr></thead>
-      <tbody>
-        <tr><th>Teclado</th><td>Setas</td><td>Espaço</td><td>Esc</td></tr>
-        <tr><th>Mouse</th><td>Aponte na quadra</td><td>Esquerdo</td><td>Direito</td></tr>
-        <tr><th>PS5</th><td>Analógico esquerdo ou cruzeta</td><td>× ou R2</td><td>Options</td></tr>
-        <tr><th>Xbox</th><td>Analógico esquerdo ou cruzeta</td><td>A ou RT</td><td>Menu</td></tr>
-        <tr><th>Toque</th><td>Lado direito</td><td>Lado esquerdo</td><td>Ⅱ ou gire a tela</td></tr>
-      </tbody>
-    </table>
-    <p>Para ativar um controle conectado, mova o analógico ou aperte um botão.</p>
-    <ol>
-      <li><b>Saque</b> Mire o círculo, segure a ação e solte na faixa verde.</li>
-      <li><b>Passe</b> Corra até a marca. Quando vir a linha, aponte para a colega. Soltar mantém a escolha. A ação melhora a precisão e ajuda contra uma cortada forte.</li>
-      <li><b>Levantamento</b> Aponte à esquerda, para a frente ou à direita. Se a levantadora estiver na rede, o meio chama o ataque do fundo. Toque para levantar alto ou segure para acelerar.</li>
-      <li><b>Cortada</b> Segure a ação na faixa verde. No ar, desvie das mãos marcadas. Na borda amarela, uma pancada pode desviar nos dedos e sair. Um toque curto com direção coloca a bola. Sem direção, faz uma largada.</li>
-      <li><b>Bloqueio</b> Acompanhe a atacante junto à rede e segure a ação para fechar o ângulo.</li>
-    </ol>
-    <button id="btn-controls-back" class="big-btn">VOLTAR</button>
+    <div class="guide-heading">
+      <h1 class="endtitle" id="guide-title">COMANDOS</h1>
+      <button id="btn-controls-back" class="big-btn">VOLTAR</button>
+    </div>
+    <div class="guide-scroll" role="region" aria-labelledby="guide-title" tabindex="0">
+      <table>
+        <thead><tr><th>Dispositivo</th><th>Direção</th><th>Ação</th><th>Pausa</th></tr></thead>
+        <tbody>
+          <tr><th>Teclado</th><td>Setas</td><td>Espaço</td><td>Esc</td></tr>
+          <tr><th>Mouse</th><td>Aponte na quadra</td><td>Esquerdo</td><td>Direito</td></tr>
+          <tr><th>PS5</th><td>Analógico esquerdo ou cruzeta</td><td>× ou R2</td><td>Options</td></tr>
+          <tr><th>Xbox</th><td>Analógico esquerdo ou cruzeta</td><td>A ou RT</td><td>Menu</td></tr>
+          <tr><th>Toque</th><td>Lado direito</td><td>Lado esquerdo</td><td>Ⅱ ou gire a tela</td></tr>
+        </tbody>
+      </table>
+      <p>Para ativar um controle conectado, mova o analógico ou aperte um botão.</p>
+      <ol>
+        <li><b>Saque</b> Mire o círculo, segure a ação e solte na faixa verde.</li>
+        <li><b>Passe</b> Corra até a marca. Quando vir a linha, aponte para a colega. Soltar mantém a escolha. A ação melhora a precisão e ajuda contra uma cortada forte.</li>
+        <li><b>Levantamento</b> Aponte à esquerda, para a frente ou à direita. Se a levantadora estiver na rede, o meio chama o ataque do fundo. Toque para levantar alto ou segure para acelerar.</li>
+        <li><b>Cortada</b> Segure a ação na faixa verde. No ar, desvie das mãos marcadas. Na borda amarela, uma pancada pode desviar nos dedos e sair. Um toque curto com direção coloca a bola. Sem direção, faz uma largada.</li>
+        <li><b>Bloqueio</b> Acompanhe a atacante junto à rede e segure a ação para fechar o ângulo.</li>
+      </ol>
+    </div>
   </div>`;
 }

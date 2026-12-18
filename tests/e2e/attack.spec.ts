@@ -14,6 +14,7 @@ test('treino contínuo mostra o destino, aproxima por trás e registra a cortada
   const errors = collectBrowserProblems(page);
   await page.goto('/?debug=1&tier=0&seed=13');
   await page.getByRole('button', { name: 'TREINO', exact: true }).click();
+  await expect(page.locator('#score-sets')).toHaveText('TREINO · 5 PTS');
   await page.keyboard.down('ArrowLeft');
   const guide = page.locator('#play-guide');
   await expect(guide.locator('.recipient')).toContainText('MARINA', { timeout: 20_000 });
