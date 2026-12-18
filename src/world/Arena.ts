@@ -6,6 +6,7 @@ import { stadiumLights } from './Stadium';
 // Ginásio: arquibancadas em 4 lados, iluminação de arena, placar suspenso, banners.
 export class Arena {
   group = new THREE.Group();
+  loadPanorama!: () => void;
   readonly stands = new THREE.Group();
   standsInfo: {
     origin: THREE.Vector3;
@@ -133,7 +134,7 @@ export class Arena {
     ceil.position.y = 21.9;
     this.stands.add(ceil);
 
-    stadiumLights(this.group, this.stands, this.lowSpec);
+    this.loadPanorama = stadiumLights(this.group, this.stands, this.lowSpec);
   }
 
   private buildLights(): void {

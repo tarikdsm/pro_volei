@@ -1,7 +1,9 @@
 import { PerspectiveCamera, type Object3D } from 'three';
 import { ANGLES, frameReplay } from '../systems/replay/ReplayCamera';
-import type { ReplayTape } from '../systems/replay/ReplayTape';
+import { ReplayTape } from '../systems/replay/ReplayTape';
 import './replay.css';
+
+export { ReplayTape };
 
 const speeds = [0.5, 1, 0.25] as const;
 const format = (n: number) => n.toFixed(2).replace('.', ',');
@@ -20,7 +22,7 @@ export class ReplayViewer {
   private toggle!: HTMLButtonElement;
 
   constructor(
-    private readonly tape: ReplayTape,
+    readonly tape: ReplayTape,
     private readonly ball: Object3D,
     private readonly render: (camera: PerspectiveCamera) => void,
     private readonly refresh: () => void,

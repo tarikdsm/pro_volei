@@ -30,10 +30,18 @@ test('a revisão pausa na batida, aceita busca e troca de ângulo sem mover a pa
   page,
 }, info) => {
   const problems = collectBrowserProblems(page);
+  const requests: string[] = [];
+  page.on('request', (request) => {
+    if (/\/(ReplayViewer|arquibancada)/.test(request.url())) requests.push(request.url());
+  });
   await page.goto('/?debug=1&tier=0&seed=13');
+  await expect(page.locator('#btn-practice')).toBeVisible();
+  expect(requests).toEqual([]);
   await page.locator('#btn-practice').click();
   await page.keyboard.down('ArrowLeft');
   await waitForSpikeCue(page);
+  expect(requests.filter((url) => url.includes('/ReplayViewer'))).toHaveLength(1);
+  expect(requests.filter((url) => url.includes('/arquibancada'))).toHaveLength(1);
   await page.keyboard.up('ArrowLeft');
   await page.keyboard.down('Space');
   await expect(page.locator('#shot-speed')).toContainText('ATAQUE');
@@ -82,10 +90,27 @@ test('a revisão pausa na batida, aceita busca e troca de ângulo sem mover a pa
 });
 
 test('movimento reduzido dispensa a revisão da jogada', async ({ page }) => {
+  let moduleRequested = false;
+  page.on('request', (request) => {
+    if (request.url().includes('/ReplayViewer')) moduleRequested = true;
+  });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/?debug=1&seed=13&tier=0');
   await page.locator('#btn-practice').click();
   await page.locator('#play-guide[data-phase="attack"]').waitFor({ timeout: 20000 });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#btn-resume')).toBeVisible();
+  await expect(page.locator('#btn-replay')).toHaveCount(0);
+  expect(moduleRequested).toBe(false);
+});
+
+test('o treino chega à cortada mesmo se a revisão e o panorama estiverem indisponíveis', async ({
+  page,
+}) => {
+  await page.route(/\/(ReplayViewer|arquibancada)/, (route) => route.abort());
+  await page.goto('/?debug=1&seed=13&tier=0');
+  await page.locator('#btn-practice').click();
+  await waitForSpikeCue(page);
   await page.keyboard.press('Escape');
   await expect(page.locator('#btn-resume')).toBeVisible();
   await expect(page.locator('#btn-replay')).toHaveCount(0);

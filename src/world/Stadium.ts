@@ -4,7 +4,7 @@ import { Xoshiro128StarStar } from '../core/random';
 
 /** Antes do WebP ou na ausência de codec, a mesma textura já contém a arquibancada local.
  * O anel de refletores intermediário encontra a iluminação dos setores 3D. */
-function panorama(): THREE.CanvasTexture {
+function panorama() {
   const canvas = document.createElement('canvas');
   const w = (canvas.width = 2048);
   const h = (canvas.height = 896);
@@ -54,8 +54,10 @@ function panorama(): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
-  // A imagem não participa do carregamento crítico da capa nem da primeira partida.
-  if (typeof Image !== 'undefined') {
+  let requested = false;
+  const load = () => {
+    if (requested || typeof Image === 'undefined') return;
+    requested = true;
     const stands = new Image();
     stands.decoding = 'async';
     stands.fetchPriority = 'low';
@@ -64,9 +66,12 @@ function panorama(): THREE.CanvasTexture {
       lights();
       tex.needsUpdate = true;
     };
+    stands.onerror = () => {
+      requested = false;
+    };
     stands.src = './assets/arquibancada.webp';
-  }
-  return tex;
+  };
+  return { tex, load };
 }
 
 /** Painéis de LED com margens inteiras nas emendas e contraste constante sob luz da quadra. */
@@ -166,8 +171,14 @@ function lightShafts(): THREE.Mesh {
   return mesh;
 }
 
-export function stadiumLights(group: THREE.Group, stands: THREE.Group, lowSpec: boolean): void {
-  stands.add(perimeter(26.9, 22.4, 20, 9.98, panorama()));
+export function stadiumLights(
+  group: THREE.Group,
+  stands: THREE.Group,
+  lowSpec: boolean,
+): () => void {
+  const { tex, load } = panorama();
+  stands.add(perimeter(26.9, 22.4, 20, 9.98, tex));
   group.add(perimeter(15.18, 10.38, 0.88, 0.43, ledBand()));
   if (!lowSpec) group.add(lightShafts());
+  return load;
 }
