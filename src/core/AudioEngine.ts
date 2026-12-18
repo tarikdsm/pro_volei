@@ -343,7 +343,7 @@ export class AudioEngine {
 
   netTouch(pan = this.panProvider()): void {
     this.caption('Rede');
-    this.noiseBurst(0.25, 1600, 0.8, 0.15, 'highpass', this.ctx?.currentTime, pan);
+    this.effect('net', 0.56, pan, 0.95 + Math.random() * 0.1);
   }
 
   block(pan = this.panProvider()): void {

@@ -133,7 +133,9 @@ export class PlayGuide {
                   ? 'DESVIE DO BLOQUEIO'
                   : risk === 'net'
                     ? 'MIRE MAIS FUNDO'
-                    : 'CAMINHO LIVRE'
+                    : risk === 'tape'
+                      ? 'RASPA NA FITA'
+                      : 'CAMINHO LIVRE'
         : mode === 'set'
           ? onTime
             ? 'TOQUE AGORA'

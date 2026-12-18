@@ -71,6 +71,7 @@ export interface MatchHooks {
   serveMeter(visible: boolean, value?: number): void;
   zoneHint(zone: number | null): void;
   slowMo(scale: number, duration: number): void;
+  netImpact?(position: THREE.Vector3, vx: number, tick: number): void;
   strike?(kind: 'serve' | 'spike', origin: THREE.Vector3, velocity: THREE.Vector3): void;
   matchEnd(homeWon: boolean, stats: MatchStats, scoreline: string): void;
   readonly feedback: FeedbackPort;

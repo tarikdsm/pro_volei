@@ -24,7 +24,7 @@ export class ReplayViewer {
   constructor(
     readonly tape: ReplayTape,
     private readonly ball: Object3D,
-    private readonly render: (camera: PerspectiveCamera) => void,
+    private readonly render: (camera: PerspectiveCamera, seconds: number) => void,
     private readonly refresh: () => void,
     private readonly onReview: (open: boolean) => void,
     private readonly hit: (side: number, speed: number) => void,
@@ -137,7 +137,7 @@ export class ReplayViewer {
     this.scrub.valueAsNumber = this.position;
     this.scrub.setAttribute('aria-valuetext', format(this.position) + ' segundos');
     this.clock.textContent = format(this.position) + ' / ' + format(this.tape.duration) + ' s';
-    this.tape.present(this.position, () => {
+    this.tape.present(this.position, (seconds) => {
       frameReplay(
         this.camera,
         this.view,
@@ -145,7 +145,7 @@ export class ReplayViewer {
         window.innerWidth / window.innerHeight,
         this.tape.strikeSide,
       );
-      this.render(this.camera);
+      this.render(this.camera, seconds);
     });
     return true;
   }

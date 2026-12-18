@@ -1,8 +1,32 @@
 // Decisões da IA: agendamento de aproximação/pulo e rolagens de qualidade, parametrizadas por
 // ctx.diff. Sem estado próprio. A seleção de alvo da IA fica em mechanics/ (touch/serve).
-import { AI_ATTACK, DIRECT_PLAY, PLAYER, sideSign } from '../../core/constants';
+import {
+  AI_ATTACK,
+  BALL_RADIUS,
+  CONTACT,
+  COURT,
+  DIRECT_PLAY,
+  PLAYER,
+  sideSign,
+} from '../../core/constants';
 import { TouchPlan } from '../RallyState';
 import type { MechanicsCtx } from '../mechanics/context';
+
+/** Leitura no instante da manchete, com a velocidade e a trajetória já visíveis.
+ * Na dúvida joga a bola. Após toque do próprio time ainda é preciso recuperá-la. */
+export function leaveOutBall(
+  { ball, rally }: Pick<MechanicsCtx, 'ball' | 'rally'>,
+  plan: Pick<TouchPlan, 'side' | 'kind' | 'isHuman'>,
+): boolean {
+  if (plan.isHuman || (plan.kind !== 'pass' && plan.kind !== 'dig')) return false;
+  if (rally.lastTouchTeam === null || rally.lastTouchTeam === plan.side) return false;
+  const { point, time } = ball.predictLanding();
+  if (time <= 0) return false;
+  const margin = BALL_RADIUS + CONTACT.lineMargin + ball.vel.length() * CONTACT.lineReadSeconds;
+  return (
+    Math.abs(point.x) > COURT.halfLength + margin || Math.abs(point.z) > COURT.halfWidth + margin
+  );
+}
 
 export class AiController {
   /** Manda o atleta da IA ao ponto de contato (com reactionDelay) e agenda o pulo no ataque. */

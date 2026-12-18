@@ -1,7 +1,7 @@
 import { Xoshiro128StarStar } from '../random';
 
 export type CourtSound =
-  'spike' | 'serve' | 'pass' | 'set' | 'block' | 'floor' | 'step' | 'shoe' | 'air' | 'clap';
+  'spike' | 'serve' | 'pass' | 'set' | 'block' | 'floor' | 'net' | 'step' | 'shoe' | 'air' | 'clap';
 
 // Frequências iniciais em Hz. Os modos desaceleram durante o relaxamento da bola.
 // A primeira reflexão do piso e o ruído de palma ficam separados da ressonância.
@@ -12,6 +12,7 @@ const CONTACTS = {
   set: [240, 508, 1130, 0.12, 0.105],
   block: [118, 280, 656, 0.63, 0.26],
   floor: [123, 213, 530, 0.34, 0.3],
+  net: [109, 322, 651, 0.36, 0.37],
   step: [83, 205, 357, 0.49, 0.145],
   clap: [698, 1240, 2050, 0.76, 0.106],
 } as const;
@@ -56,10 +57,15 @@ export function synthesizeCourtSound(kind: CourtSound, rate: number): Float32Arr
         kind === 'block' || kind === 'set' || kind === 'clap'
           ? Math.exp(-Math.abs(t - 0.012) * 320)
           : 0;
-      const body = kind === 'clap' ? 0.25 : 1;
+      const body = kind === 'clap' ? 0.25 : kind === 'net' ? 0.48 : 1;
       result =
         attack *
         (body * modes + snap * (3.9 * skin + secondary * mid * 1.4) + low * Math.exp(-x * 6));
+    }
+    // Breve ruído do tecido e rebote do tirante após o primeiro estalo.
+    if (kind === 'net') {
+      const ripple = Math.sin(42 * t) ** 2 + 0.29;
+      result += (mid - low) * ripple * Math.exp(-t * 13) * Math.min(1, t * 2300) * 1.6;
     }
     peak = Math.max(peak, Math.abs(result));
     data[i] = result;

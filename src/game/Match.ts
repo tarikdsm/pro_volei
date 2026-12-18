@@ -20,7 +20,7 @@ import {
 } from '../core/constants';
 import { ballisticArc, clamp } from '../core/math3d';
 import { RandomHub } from '../core/random';
-import { computeNetCrossing, netTouchPoint } from './mechanics/net';
+import { clipsTape, computeNetCrossing, netTouchPoint, resolveNetImpact } from './mechanics/net';
 import { contactSideAt } from './mechanics/contactSide';
 import { RallyState, TouchPlan } from './RallyState';
 import { feedAttackPractice, PRACTICE_FORMAT } from './mechanics/AttackPractice';
@@ -32,7 +32,7 @@ import { HumanController } from './control/HumanController';
 import type { ActionIntent } from './control/ActionIntent';
 import type { ControlFrame } from './control/ControlFrame';
 import type { InputCancelReason } from '../core/input/InputFrame';
-import { AiController } from './ai/AiController';
+import { AiController, leaveOutBall } from './ai/AiController';
 import { resolvePoint, awardPoint, pushScore, endSet, ScoringCtx } from './rules/SetMatch';
 import { outOfAntennaWinner, isMatchOver } from './rules/scoring';
 import { MatchTimeline } from './simulation/MatchTimeline';
@@ -522,7 +522,7 @@ export class Match {
     this.rally.outAntennaIn = null;
     this.rally.netEventPoint = null;
     const crossing = computeNetCrossing(this.ball.pos, this.ball.vel, this.ball.gravity);
-    if (crossing.kind === 'net') {
+    if (crossing.kind === 'net' || (crossing.kind === 'cross' && clipsTape(crossing.y))) {
       this.rally.netEventIn = crossing.t;
       this.rally.netEventPoint = netTouchPoint(crossing);
     } else if (crossing.kind === 'outAntenna') {
@@ -574,6 +574,7 @@ export class Match {
 
   private attemptContact(plan: TouchPlan): void {
     plan.done = true;
+    if (leaveOutBall(this.ctx, plan)) return;
     const a = plan.athlete;
     const d = Math.hypot(a.pos.x - plan.point.x, a.pos.z - plan.point.z);
 
@@ -697,26 +698,13 @@ export class Match {
   }
 
   private onNetTouch(): void {
-    this.hooks.audio.netTouch();
-    this.hooks.camera.addShake(0.2);
-    // snap ao ponto analítico de cruzamento antes de amortecer a velocidade
-    // (a bola ainda está na posição integrada do frame anterior neste handler)
-    if (this.rally.netEventPoint) {
-      this.ball.pos.copy(this.rally.netEventPoint);
-      this.rally.netEventPoint = null;
-    }
-    const wasServe = this.rally.lastKind === 'serve';
-    // bola morre na rede: cai do lado de quem tocou
-    const v = this.ball.vel;
-    this.ball.vel.set(-Math.sign(v.x) * Math.abs(v.x) * 0.06, Math.min(v.y, 0.5), v.z * 0.25);
-
-    if (wasServe) {
-      // Encerra o plano no impacto. A recepção prevista perdeu a validade neste instante.
+    const result = resolveNetImpact(this.ctx, this.simulationTick);
+    if (result === 'serve-fault') {
       awardPoint(this.scoringCtx, otherSide(this.servingTeam), 'Saque na rede', 'serve-net');
       return;
     }
-    // rally: a bola ainda é jogável no lado de quem atacou (escaparam do bloqueio etc.)
-    this.hooks.banner('NA REDE!', 'bola viva!');
+    if (result === 'live') this.hooks.banner('NA REDE!', 'bola viva!');
+    // A trajetória mudou, inclusive no saque que raspa a fita e atravessa.
     this.planNext('pass');
   }
 

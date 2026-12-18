@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import { BLOCK, CONTACT, COURT, DIRECT_PLAY } from '../../core/constants';
+import { clipsTape } from './net';
 import { clamp } from '../../core/math3d';
 import type { attackFlight } from './attackFlight';
 import type { BlockCrossing } from './block';
@@ -61,7 +62,7 @@ export function glanceVelocity(speed: number, offset: number): Vector3 {
 export function attackRisk(
   flight: ReturnType<typeof attackFlight>,
   wall: readonly Readonly<{ x: number; y: number; z: number }>[],
-): 'open' | 'net' | 'edge' | 'block' {
+): 'open' | 'net' | 'tape' | 'edge' | 'block' {
   const cross = flight.crossing;
   if (cross.kind === 'net') return 'net';
   if (cross.kind !== 'cross') return 'open';
@@ -73,6 +74,6 @@ export function attackRisk(
       offset = cross.z - p.z;
     }
   }
-  if (!count) return 'open';
+  if (!count) return clipsTape(cross.y) ? 'tape' : 'open';
   return isGlance(offset, Math.hypot(flight.v0.x, flight.v0.z), count) ? 'edge' : 'block';
 }

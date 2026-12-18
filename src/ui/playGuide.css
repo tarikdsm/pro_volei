@@ -9,6 +9,7 @@
 #play-guide[data-risk='net'] {
   --read-color: var(--access-warning, #ff9855);
 }
+#play-guide[data-risk='tape'],
 #play-guide[data-risk='edge'] {
   --read-color: var(--access-warning, #ffda3b);
 }

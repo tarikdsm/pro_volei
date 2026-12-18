@@ -112,7 +112,7 @@ export class ReplayTape {
   }
 
   /** Restaura até as poses intermediárias dos ossos se o WebGL falhar durante o desenho. */
-  present(at: number, draw: () => void): void {
+  present(at: number, draw: (seconds: number) => void): void {
     if (!this.count) return;
     const absolute = this.stamps[this.head] + Math.min(Math.max(at, 0), this.duration);
     let after = 0;
@@ -128,7 +128,7 @@ export class ReplayTape {
     }
     try {
       this.apply(this.frames[a], this.frames[b], mix);
-      draw();
+      draw(absolute);
     } finally {
       this.apply(this.original, this.original, 0);
       for (let i = 0; i < this.transient.length; i++) this.transient[i].visible = this.hidden[i];

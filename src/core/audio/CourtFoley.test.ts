@@ -14,6 +14,7 @@ describe('sons da quadra', () => {
     'set',
     'block',
     'floor',
+    'net',
     'step',
     'shoe',
     'air',

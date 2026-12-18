@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { NetSurface } from './NetSurface';
 import { COURT, COLORS } from '../core/constants';
 
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -7,6 +8,7 @@ import { baselineMarks, floorMap, floorSurface } from './CourtFinish';
 // Quadra oficial: piso taraflex com linhas, zona livre, rede com postes e antenas.
 export class Court {
   group = new THREE.Group();
+  net!: NetSurface;
   private freeMaterial!: THREE.MeshStandardMaterial;
   private floorMaterial!: THREE.MeshStandardMaterial;
   private zoneMaterial!: THREE.MeshStandardMaterial;
@@ -140,28 +142,41 @@ export class Court {
       depthWrite: false,
     });
     netMat.forceSinglePass = true;
-    const net = new THREE.Mesh(
-      new THREE.PlaneGeometry(halfWidth * 2 + 1.0, netTopY - netBottomY),
-      netMat,
-    );
-    net.rotation.y = Math.PI / 2;
-    net.position.set(0, (netTopY + netBottomY) / 2, 0);
-    this.group.add(net);
+    const width = halfWidth * 2 + 1;
+    const segments = 60;
+    const mesh = new THREE.PlaneGeometry(width, netTopY - netBottomY, segments, 8)
+      .rotateY(Math.PI / 2)
+      .translate(0, (netTopY + netBottomY) / 2, 0);
+    this.group.add(new THREE.Mesh(mesh, netMat));
 
-    // banda superior branca
+    // O topo da faixa coincide com o plano físico. As duas ponteiras e os
+    // tirantes ligam a malha aos postes, sem chamadas de desenho adicionais.
+    const trim = [
+      new THREE.BoxGeometry(0.02, bandH, width, 1, 1, segments).translate(
+        0,
+        netTopY - bandH / 2,
+        0,
+      ),
+      new THREE.BoxGeometry(0.014, 0.028, width, 1, 1, segments).translate(0, netBottomY, 0),
+    ];
+    for (const sign of [-1, 1]) {
+      for (const z of [halfWidth, width / 2]) {
+        trim.push(new THREE.BoxGeometry(0.016, 1, 0.038).translate(0, netBottomY + 0.5, z * sign));
+      }
+      for (const y of [netBottomY, netBottomY + 0.44, netTopY - 0.035]) {
+        trim.push(
+          new THREE.BoxGeometry(0.012, 0.014, 0.3).translate(0, y, sign * (width / 2 + 0.15)),
+        );
+      }
+    }
     const band = new THREE.Mesh(
-      new THREE.BoxGeometry(0.02, bandH, halfWidth * 2 + 1.0),
+      mergeGeometries(trim),
       new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }),
     );
-    band.position.set(0, netTopY - bandH / 2 + 0.02, 0);
+    for (const piece of trim) piece.dispose();
     band.castShadow = true;
     this.group.add(band);
-    const cord = new THREE.Mesh(
-      new THREE.BoxGeometry(0.012, 0.024, halfWidth * 2 + 1),
-      band.material,
-    );
-    cord.position.y = netBottomY;
-    this.group.add(cord);
+    this.net = new NetSurface(mesh, band.geometry);
 
     // postes
     const postMat = new THREE.MeshStandardMaterial({

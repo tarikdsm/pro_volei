@@ -1,6 +1,7 @@
-// Geometria de cruzamento da bola pelo plano da rede (x = 0). Pura, extraída de Match.ts.
+// Geometria de cruzamento e resposta ao contato com a rede no plano x = 0.
 import * as THREE from 'three';
-import { COURT, BALL_RADIUS, GRAVITY } from '../../core/constants';
+import { COURT, BALL_RADIUS, GRAVITY, NET } from '../../core/constants';
+import type { MechanicsCtx } from './context';
 
 export type NetCrossing =
   | { kind: 'none' }
@@ -18,7 +19,7 @@ interface Vec3 {
  * Quando e como a bola cruza o plano da rede (x = 0), dada posição e velocidade atuais.
  * - `none`: não vai cruzar (sem componente horizontal ou cruzamento no passado);
  * - `net`: cruza na faixa de altura/largura da rede (bate na rede);
- * - `cross`: passa limpo POR CIMA, dentro do corredor entre as antenas;
+ * - `cross`: passa por cima, com possível desvio na fita, dentro das antenas;
  * - `outAntenna`: cruza fora do corredor entre as antenas (falta de quem enviou).
  */
 export function computeNetCrossing(pos: Vec3, vel: Vec3, gravity = GRAVITY): NetCrossing {
@@ -32,7 +33,9 @@ export function computeNetCrossing(pos: Vec3, vel: Vec3, gravity = GRAVITY): Net
   const overFloor = y > BALL_RADIUS;
   if (overFloor && Math.abs(z) > COURT.halfWidth) return { kind: 'outAntenna', t, y, z };
   const hitsNet =
-    y > BALL_RADIUS && y < COURT.netHeight + BALL_RADIUS * 0.4 && Math.abs(z) <= COURT.halfWidth;
+    y > BALL_RADIUS &&
+    y < COURT.netHeight + BALL_RADIUS * NET.tapeThreshold &&
+    Math.abs(z) <= COURT.halfWidth;
   return hitsNet ? { kind: 'net', t, y, z } : { kind: 'cross', t, y, z };
 }
 
@@ -42,4 +45,41 @@ export function computeNetCrossing(pos: Vec3, vel: Vec3, gravity = GRAVITY): Net
  */
 export function netTouchPoint(cross: { y: number; z: number }): THREE.Vector3 {
   return new THREE.Vector3(0, cross.y, cross.z);
+}
+
+/** Se a parte inferior da bola roça a fita, o lance ainda pode atravessar. */
+export function clipsTape(y: number): boolean {
+  return (
+    y >= COURT.netHeight + BALL_RADIUS * NET.tapeThreshold && y < COURT.netHeight + BALL_RADIUS
+  );
+}
+
+export function outgoingNetVelocity(y: number, velocity: Readonly<Vec3>): THREE.Vector3 {
+  const { x, y: vertical, z } = velocity;
+  if (!clipsTape(y)) return new THREE.Vector3(-x * NET.rebound, Math.min(vertical, 0.5), z * 0.25);
+
+  // Quanto mais baixa, maior a parcela da energia horizontal absorvida pela fita.
+  // Só parte do impulso perdido volta como elevação. Mantém o sinal de travessia.
+  const depth = (COURT.netHeight + BALL_RADIUS - y) / (BALL_RADIUS * (1 - NET.tapeThreshold));
+  return new THREE.Vector3(
+    x * (1 - NET.loss * depth),
+    vertical * (1 - 0.73 * depth) + Math.abs(x) * NET.lift * depth,
+    z * (1 - 0.32 * depth),
+  );
+}
+
+export function resolveNetImpact(
+  ctx: Pick<MechanicsCtx, 'ball' | 'rally' | 'hooks'>,
+  tick: number,
+): 'serve-fault' | 'live' | 'tape' {
+  const { ball, rally, hooks } = ctx;
+  if (rally.netEventPoint) ball.pos.copy(rally.netEventPoint);
+  rally.netEventPoint = null;
+  const tape = clipsTape(ball.pos.y);
+  hooks.netImpact?.(ball.pos, ball.vel.x, tick);
+  hooks.audio.netTouch();
+  hooks.camera.addShake(tape ? 0.1 : 0.2);
+  ball.launch(ball.pos, outgoingNetVelocity(ball.pos.y, ball.vel));
+  if (tape) return 'tape';
+  return rally.lastKind === 'serve' ? 'serve-fault' : 'live';
 }

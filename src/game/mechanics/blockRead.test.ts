@@ -27,7 +27,7 @@ describe('opções contra o bloqueio armado', () => {
           y: 0.57,
           z: position,
         }));
-        const results = { open: 0, block: 0, net: 0, edge: 0 };
+        const results = { open: 0, block: 0, net: 0, edge: 0, tape: 0 };
         for (let d = 1; d <= 8.6; d += 0.5)
           for (let v = -4.2; v < 4.21; v += 0.3) {
             const flight = attackFlight(origin, { x: d, z: v }, power, 1);

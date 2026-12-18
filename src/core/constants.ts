@@ -13,6 +13,22 @@ export const COURT = {
 export const GRAVITY = -13.0;
 export const BALL_RADIUS = 0.105;
 
+export const NET = {
+  // Abaixo desta fração do raio a bola morre na rede; acima, a fita cede.
+  tapeThreshold: 0.4,
+  loss: 0.55,
+  lift: 0.23,
+  rebound: 0.06,
+  // Resposta visual em metros, segundos e radianos. Sem influência nas colisões.
+  maxDisplacement: 0.19,
+  fullSpeed: 19,
+  frequency: 32,
+  damping: 6.9,
+  waveSpeed: 13,
+  duration: 0.96,
+  history: 8,
+} as const;
+
 export interface SimulationTiming {
   hz: number;
   maxRealFrame: number;
@@ -114,6 +130,8 @@ export const CONTACT = {
   blockReach: 3.08, // alcance das mãos no bloqueio
   reach: 1.15, // raio de alcance p/ jogar a bola
   lungeReach: 2.0, // raio de "peixinho" (toque fraco)
+  lineMargin: 0.27, // zona de dúvida da defesa além da linha
+  lineReadSeconds: 0.018, // bola rápida aumenta a margem para arriscar o contato
 };
 
 // Geometria e janela do bloqueio (mechanics/block.ts). blockChance/digChance NÃO ficam

@@ -395,6 +395,10 @@ const match = new Match(
       }
     },
     slowMo,
+    netImpact: (point, vx, tick) => {
+      if (effectiveAccessibility.motionProfile === 'full')
+        court.net.hit(tick / SIMULATION_TIMING.hz, point.y, point.z, vx);
+    },
     strike: (kind, origin, velocity) => {
       hud.showSpeed(kind, velocity.length());
       if (kind === 'spike' && effectiveAccessibility.replayEnabled)
@@ -490,7 +494,10 @@ async function prepareReplay(): Promise<void> {
   menu.replay = new ReplayViewer(
     tape,
     matchBall.mesh,
-    (camera) => arenaFocus.render(camera),
+    (camera, seconds) => {
+      court.net.present(seconds);
+      arenaFocus.render(camera);
+    },
     markCameraLayoutDirty,
     (open) => {
       audio.setScene(open ? 'replay' : appState === 'ended' ? 'menu' : 'rally');
@@ -570,6 +577,7 @@ function applyPreferences(): void {
   effectiveAccessibility = resolveAccessibilityPreferences(preferences, systemMotionProfile);
   if (!effectiveAccessibility.replayEnabled) menu.replay?.tape.clear();
   else if (appState !== 'title') void prepareReplay();
+  if (effectiveAccessibility.motionProfile !== 'full') court.net.clear();
   menu.setPreferencesState(preferences);
   hud.setScale(preferences.hudScale);
   director.setMotionPreferences(
@@ -629,6 +637,7 @@ function startConfiguredMatch(
   slowMotionClock.trigger(1, 0);
   // No primeiro acesso, prioriza os recursos visíveis na capa. O público
   // procedural permanece enquanto a textura final chega em segundo plano.
+  court.net.clear();
   arena.loadPanorama();
   menu.replay?.tape.clear();
   void prepareReplay();
@@ -947,6 +956,7 @@ function frame(now: number): void {
   crowd.update(simulatedDt);
   referee.update(simulatedDt);
   effects.update(simulatedDt);
+  court.net.present(simulationFrame.simulationSeconds);
   if (active) {
     audio.setScene(
       match.state === 'rally'
