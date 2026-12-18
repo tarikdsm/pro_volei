@@ -15,8 +15,8 @@ export interface AudioPort {
   excite(intensity: number): void;
   whistle(): void;
   whistleLong(): void;
-  hitHard(): void;
-  hitSoft(): void;
+  hitHard(pan?: number, speed?: number, kind?: 'serve' | 'spike'): void;
+  hitSoft(pan?: number, kind?: 'set' | 'pass'): void;
   bounce(): void;
   netTouch(): void;
   block(): void;

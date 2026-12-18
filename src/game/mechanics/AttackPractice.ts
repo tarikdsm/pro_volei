@@ -34,7 +34,7 @@ export function feedAttackPractice(ctx: MechanicsCtx): void {
     rally.lastKind = 'pass';
     rally.setterHold = setter;
     passer.act('bump', 0.55);
-    ctx.hooks.audio.hitSoft();
+    ctx.hooks.audio.hitSoft(undefined, 'pass');
     ctx.ball.launch(from, ballisticArc(from, to, 3.1).v0);
     ctx.onBallContact({ side, kind: 'pass', athleteId: passer.index, outcomeToken: null });
     ctx.emitTelemetry({

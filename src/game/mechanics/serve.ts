@@ -52,7 +52,7 @@ function finishServe(
     target: { x: target.x, y: target.y, z: target.z },
     clearance,
   });
-  ctx.hooks.audio.hitHard();
+  ctx.hooks.audio.hitHard(undefined, v0.length(), 'serve');
   ctx.rally.lastTouchTeam = side;
   ctx.rally.lastKind = 'serve';
   ctx.rally.possessionTeam = side;

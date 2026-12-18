@@ -74,7 +74,7 @@ export function executeTouch(
 function doPass(ctx: MechanicsCtx, plan: TouchPlan, q: number, intent?: ActionIntent): void {
   const { athlete, side } = plan;
   athlete.act(intent?.technique === 'emergency-dive' || q < 0.3 ? 'dive' : 'bump', 0.55);
-  ctx.hooks.audio.hitSoft();
+  ctx.hooks.audio.hitSoft(undefined, 'pass');
   // lança a partir de plan.point (ponto analítico do contato), não de ctx.ball.pos
   // (posição stale do frame anterior — a bola só avança em ball.step depois deste handler).
   ctx.hooks.effects.burst(plan.point, 0xfff2b0, 8, 2);
@@ -235,7 +235,6 @@ function doSpike(
 ): void {
   const { athlete, side } = plan;
   athlete.act('spikeHit', 0.5);
-  ctx.hooks.audio.hitHard();
   ctx.hooks.camera.kickFov(9);
   ctx.hooks.camera.addShake(0.5);
   if (plan.isHuman) ctx.hooks.slowMo(DIRECT_PLAY.impactScale, DIRECT_PLAY.impactSeconds);
@@ -327,6 +326,8 @@ function doSpike(
     v0 = ballisticDrive(plan.point.clone(), target, clamp(dist / speed, 0.34, 0.85)).v0;
   }
   ctx.ball.launch(plan.point.clone(), v0, gravity);
+  if (intent?.technique === 'tip') ctx.hooks.audio.hitSoft();
+  else ctx.hooks.audio.hitHard(undefined, v0.length(), 'spike');
   if (plan.isHuman) ctx.hooks.strike?.('spike', plan.point, v0);
   emitContact(ctx, plan, 'spike', q, target);
   ctx.hooks.effects.showAim(null);

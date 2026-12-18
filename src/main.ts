@@ -12,6 +12,7 @@ import { CursorProjection } from './systems/camera/CursorProjection';
 import { GamepadInput } from './core/input/GamepadInput';
 import { bindMouse } from './core/input/MouseInput';
 import { Input } from './core/Input';
+import { FloorAudio } from './core/audio/FloorAudio';
 import { AudioEngine } from './core/AudioEngine';
 import { PlayGuide } from './ui/PlayGuide';
 import { HUD } from './ui/HUD';
@@ -201,6 +202,7 @@ const audio = new AudioEngine(initialSave.preferences.audio, () =>
   THREE.MathUtils.clamp(director.ballPos.z / 9, -0.65, 0.65),
 );
 bindAudioUnlock(document, audio);
+const floorAudio = new FloorAudio(audio);
 const haptics = new Haptics();
 const cursorProjection = new CursorProjection();
 const pad = new GamepadInput(input, (command) => {
@@ -318,6 +320,7 @@ const slowMotionClock = new SlowMotionClock();
 const fixedStepRunner = new FixedStepRunner(slowMotionClock);
 function slowMo(scale: number, dur: number): void {
   if (!effectiveAccessibility.replayEnabled) return;
+  if (dur > 0.6) audio.approach(dur);
   slowMotionClock.trigger(scale, dur);
 }
 
@@ -804,7 +807,8 @@ function frame(now: number): void {
   crowd.update(active ? simulatedDt : visualDt * 0.2);
   referee.update(simulatedDt);
   effects.update(simulatedDt);
-  audio.update(visualDt);
+  audio.update(visualDt, slowMotionClock.scale);
+  floorAudio.update(match.home.athletes, simulatedDt, match.state === 'rally');
   hud.update(visualDt);
   director.update(visualDt);
   guide.update(cameraFrame, match.view.guidance(), active);

@@ -1,5 +1,6 @@
 // Áudio 100% procedural via Web Audio API — nenhum asset externo, funciona offline.
 import type { TimingFeedbackEvent } from '../game/feedback/TimingFeedback';
+import { CourtFoley, connectArena, type CourtSound } from './audio/CourtFoley';
 import { scheduleSequence } from './audio/AudioScheduler';
 import {
   DEFAULT_AUDIO_SETTINGS,
@@ -17,6 +18,7 @@ type MixerChannel = 'effects' | 'crowd' | 'music';
 
 export class AudioEngine {
   private ctx: AudioContext | null = null;
+  private foley: CourtFoley | null = null;
   private master!: GainNode;
   private effectsGain!: GainNode;
   private crowdBus!: GainNode;
@@ -50,8 +52,15 @@ export class AudioEngine {
       this.enabled = false;
       return;
     }
-    const ctx = new AudioContextConstructor();
+    let ctx: AudioContext;
+    try {
+      ctx = new AudioContextConstructor({ latencyHint: 'interactive' });
+    } catch {
+      this.enabled = false;
+      return;
+    }
     this.ctx = ctx;
+    this.foley = new CourtFoley(ctx);
 
     this.master = ctx.createGain();
     this.effectsGain = ctx.createGain();
@@ -67,12 +76,15 @@ export class AudioEngine {
     this.crowdBus.connect(this.master);
     this.musicGain.connect(this.master);
     this.master.connect(limiter).connect(ctx.destination);
+    connectArena(ctx, this.effectsGain, this.master);
     this.applySettings(this.settings);
 
-    const len = ctx.sampleRate * 2;
-    this.noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const data = this.noiseBuf.getChannelData(0);
-    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    const len = ctx.sampleRate * 3;
+    this.noiseBuf = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let channel = 0; channel < 2; channel++) {
+      const data = this.noiseBuf.getChannelData(channel);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    }
 
     const src = ctx.createBufferSource();
     src.buffer = this.noiseBuf;
@@ -84,6 +96,19 @@ export class AudioEngine {
     this.crowdEnvelope = ctx.createGain();
     this.crowdEnvelope.gain.value = 0;
     src.connect(this.crowdFilter).connect(this.crowdEnvelope).connect(this.crowdBus);
+    // Duas faixas de ressonância independentes para as vozes nas arquibancadas.
+    for (const [frequency, level] of [
+      [880, 0.28],
+      [1420, 0.12],
+    ]) {
+      const voices = ctx.createBiquadFilter();
+      voices.type = 'bandpass';
+      voices.frequency.value = frequency;
+      voices.Q.value = 3.2;
+      const mix = ctx.createGain();
+      mix.gain.value = level;
+      src.connect(voices).connect(mix).connect(this.crowdEnvelope);
+    }
     src.start();
 
     this.resume();
@@ -114,10 +139,14 @@ export class AudioEngine {
     void this.ctx?.suspend().catch(() => {});
   }
 
-  update(dt: number): void {
+  update(dt: number, timeScale = 1): void {
     if (!this.ctx) return;
     const gain = this.crowdEnvelope.gain;
-    gain.value += (this.crowdTarget - gain.value) * Math.min(1, dt * 2.5);
+    const focused = timeScale < 0.5;
+    const target = this.crowdTarget * (focused ? 0.21 : 1);
+    gain.value += (target - gain.value) * Math.min(1, dt * (focused ? 9 : 3));
+    this.crowdFilter.frequency.value +=
+      ((focused ? 235 : 550) - this.crowdFilter.frequency.value) * Math.min(1, dt * 8);
     this.crowdTarget += (0.05 - this.crowdTarget) * Math.min(1, dt * 0.35);
   }
 
@@ -146,8 +175,9 @@ export class AudioEngine {
     filter.Q.value = q;
     const envelope = ctx.createGain();
     const attenuation = 1 - Math.abs(clampPan(pan)) * 0.12;
-    envelope.gain.setValueAtTime(gain * attenuation, when);
-    envelope.gain.exponentialRampToValueAtTime(0.001, when + dur);
+    envelope.gain.setValueAtTime(0.0001, when);
+    envelope.gain.exponentialRampToValueAtTime(Math.max(0.0001, gain * attenuation), when + 0.003);
+    envelope.gain.exponentialRampToValueAtTime(0.0001, when + dur);
     src.connect(filter).connect(envelope);
     this.connectToChannel(envelope, channel, pan);
     src.start(when, Math.random() * 1.2, dur + 0.05);
@@ -171,8 +201,9 @@ export class AudioEngine {
     if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, when + dur);
     const envelope = ctx.createGain();
     const attenuation = 1 - Math.abs(clampPan(pan)) * 0.12;
-    envelope.gain.setValueAtTime(gain * attenuation, when);
-    envelope.gain.exponentialRampToValueAtTime(0.001, when + dur);
+    envelope.gain.setValueAtTime(0.0001, when);
+    envelope.gain.exponentialRampToValueAtTime(Math.max(0.0001, gain * attenuation), when + 0.003);
+    envelope.gain.exponentialRampToValueAtTime(0.0001, when + dur);
     osc.connect(envelope);
     this.connectToChannel(envelope, channel, pan);
     osc.start(when);
@@ -196,28 +227,48 @@ export class AudioEngine {
     this.captionSink?.({ text, durationMs });
   }
 
+  private effect(kind: CourtSound, gain: number, pan: number, speed = 1, delay = 0): void {
+    if (!this.ctx || !this.enabled) return;
+    this.foley?.play(kind, this.effectsGain, gain, pan, this.ctx.currentTime + delay, speed);
+  }
+
   whistle(): void {
     this.caption('Apito');
-    this.tone(2350, 0.45, 0.16, 'square', 2280);
-    this.tone(2960, 0.45, 0.08, 'square', 2900);
+    this.whistleSound(0.38);
   }
 
   whistleLong(): void {
-    this.caption('Fim de set', 1200);
-    this.tone(2350, 0.9, 0.16, 'square', 2250);
-    this.tone(2960, 0.9, 0.08, 'square', 2860);
+    this.caption('Fim do ponto');
+    this.whistleSound(0.6);
   }
 
-  hitHard(pan = this.panProvider()): void {
-    this.caption('Ataque');
-    this.noiseBurst(0.12, 900, 1.2, 0.5, 'bandpass', this.ctx?.currentTime, pan);
-    this.tone(120, 0.09, 0.4, 'sine', 60, this.ctx?.currentTime, 'effects', pan);
+  private whistleSound(duration: number): void {
+    this.tone(2240, duration, 0.061, 'sine', 2185);
+    this.tone(2261, duration * 0.92, 0.036, 'sine', 2226);
+    this.tone(3120, duration * 0.88, 0.019, 'sine', 3050);
+    this.noiseBurst(duration * 0.56, 2600, 4, 0.11);
   }
 
-  hitSoft(pan = this.panProvider()): void {
-    this.caption('Toque');
-    this.noiseBurst(0.08, 600, 1.5, 0.28, 'bandpass', this.ctx?.currentTime, pan);
-    this.tone(160, 0.06, 0.2, 'sine', 90, this.ctx?.currentTime, 'effects', pan);
+  hitHard(pan = this.panProvider(), speed = 19, kind: 'serve' | 'spike' = 'spike'): void {
+    this.caption(kind === 'spike' ? 'Ataque' : 'Saque');
+    const strength = Math.min(1, Math.max(0, speed / 24));
+    const pitch = 0.87 + 0.18 * strength + (Math.random() - 0.5) * 0.04;
+    this.effect(kind, 0.62 + 0.44 * strength, pan, pitch);
+    this.tone(127, 0.15, 0.12 * strength, 'sine', 68, this.ctx?.currentTime, 'effects', pan);
+  }
+
+  hitSoft(pan = this.panProvider(), kind: 'set' | 'pass' = 'set'): void {
+    this.caption(kind === 'set' ? 'Toque' : 'Manchete');
+    this.effect(kind, kind === 'set' ? 0.42 : 0.56, pan, 0.97 + Math.random() * 0.07);
+  }
+
+  approach(duration: number): void {
+    this.effect('air', 0.37, this.panProvider(), 0.96, Math.max(0, duration - 0.38));
+  }
+
+  footstep(pan: number, intensity: number, land: boolean): void {
+    if (land) this.effect('floor', 0.16 * intensity, pan, 0.65);
+    this.effect('shoe', (land ? 0.047 : 0.074) * intensity, pan, 0.83 + 0.36 * Math.random());
   }
 
   timingCue(event: Readonly<TimingFeedbackEvent>): void {
@@ -241,8 +292,7 @@ export class AudioEngine {
 
   bounce(pan = this.panProvider()): void {
     this.caption('Bola no chão');
-    this.noiseBurst(0.1, 300, 1, 0.35, 'lowpass', this.ctx?.currentTime, pan);
-    this.tone(90, 0.12, 0.45, 'sine', 45, this.ctx?.currentTime, 'effects', pan);
+    this.effect('floor', 0.78, pan, 0.99 + Math.random() * 0.06);
   }
 
   netTouch(pan = this.panProvider()): void {
@@ -252,8 +302,7 @@ export class AudioEngine {
 
   block(pan = this.panProvider()): void {
     this.caption('Bloqueio');
-    this.noiseBurst(0.1, 500, 0.8, 0.55, 'bandpass', this.ctx?.currentTime, pan);
-    this.tone(80, 0.1, 0.5, 'sine', 50, this.ctx?.currentTime, 'effects', pan);
+    this.effect('block', 0.91, pan, 0.94 + Math.random() * 0.1);
   }
 
   cheer(big = false): void {
@@ -269,12 +318,20 @@ export class AudioEngine {
         big ? 1.4 : 0.8,
         700 + Math.random() * 500,
         0.5,
-        big ? 0.26 : 0.15,
+        big ? 0.22 : 0.12,
         'bandpass',
         when,
-        0,
+        Math.random() * 1.6 - 0.8,
         'crowd',
       );
+    }
+    for (let i = 0; i < (big ? 10 : 5); i++) {
+      const frequency = 340 + Math.random() * 265;
+      const when = this.ctx.currentTime + Math.random() * 0.32;
+      const pan = Math.random() * 1.9 - 0.95;
+      const rising = frequency * (1.06 + Math.random() * 0.38);
+      this.tone(frequency, 0.52 + Math.random() * 0.4, 0.017, 'sine', rising, when, 'crowd', pan);
+      this.tone(frequency * 2, 0.37, 0.006, 'sine', rising * 2, when, 'crowd', pan);
     }
     this.excite(big ? 1 : 0.55);
   }
@@ -292,27 +349,56 @@ export class AudioEngine {
       Array.from({ length: count }, () => Math.random() * dur),
     );
     for (const when of times) {
-      this.noiseBurst(0.025, 1800 + Math.random() * 1400, 2.5, 0.09, 'bandpass', when, 0, 'crowd');
+      this.foley?.play(
+        'clap',
+        this.crowdBus,
+        0.07 + Math.random() * 0.15,
+        Math.random() * 1.9 - 0.95,
+        when,
+        0.71 + Math.random() * 0.55,
+      );
     }
   }
 
   scoreJingle(home: boolean): void {
     this.caption(home ? 'Ponto do seu time' : 'Ponto da CPU');
     if (!this.ctx || !this.enabled) return;
-    const notes = home ? [523, 659, 784] : [392, 330];
+    const notes = home ? [440, 554.37, 659.25, 880] : [369.99, 293.66];
+    const bass = home ? 110 : 146.83;
+    this.tone(bass, 0.54, 0.17, 'sine', bass * 0.98, this.ctx.currentTime, 'music');
     const times = scheduleSequence(
       this.ctx.currentTime,
       notes.map((_, index) => index * 0.095),
     );
     notes.forEach((frequency, index) =>
-      this.tone(frequency, 0.18, 0.12, 'triangle', undefined, times[index], 'music'),
+      this.tone(
+        frequency,
+        0.33,
+        0.082,
+        'triangle',
+        frequency * 1.01,
+        times[index],
+        'music',
+        index % 2 ? 0.22 : -0.22,
+      ),
     );
   }
 
   victoryFanfare(): void {
     this.caption('Vitória', 1800);
     if (!this.ctx || !this.enabled) return;
-    const notes = [523, 659, 784, 1047, 784, 1047];
+    const notes = [440, 554.37, 659.25, 880, 739.99, 659.25, 1108.73, 880];
+    [110, 164.81, 220].forEach((root, index) =>
+      this.tone(
+        root,
+        0.79,
+        0.16,
+        'triangle',
+        root * 0.99,
+        this.ctx!.currentTime + 0.39 * index,
+        'music',
+      ),
+    );
     const times = scheduleSequence(
       this.ctx.currentTime,
       notes.map((_, index) => index * 0.16),
@@ -325,7 +411,8 @@ export class AudioEngine {
   }
 
   uiClick(): void {
-    this.tone(880, 0.05, 0.08, 'square');
+    this.tone(740, 0.084, 0.064, 'sine', 1080);
+    this.tone(280, 0.095, 0.055, 'triangle', 190);
   }
 }
 
