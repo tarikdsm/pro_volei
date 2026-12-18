@@ -234,6 +234,7 @@ test('joystick e ação aceitam dois dedos reais e cancelamento não sintetiza t
     ],
   });
   await expect(page.locator('#tc-action')).toHaveClass(/pressed/);
+  await expect.poll(async () => (await readActionSnapshot(page)).charge).toBeGreaterThan(0.45);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await expect(page.locator('#tc-action')).not.toHaveClass(/pressed/);
   await expect.poll(() => readActionDown(page)).toBe(false);
@@ -260,16 +261,60 @@ test('joystick e ação aceitam dois dedos reais e cancelamento não sintetiza t
       { ...action, id: 7, radiusX: 8, radiusY: 8 },
     ],
   });
-  await page.waitForTimeout(500);
+  await expect.poll(async () => (await readActionSnapshot(page)).charge).toBeGreaterThan(0.45);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await expect.poll(async () => (await readActionSnapshot(page)).lastTechnique).toBe('power-serve');
   expect((await readActionSnapshot(page)).lastCharge).toBeGreaterThan(0.4);
 
-  await expect(page.locator('#tc-pause')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Pausar partida' })).toBeVisible();
 
   await testInfo.attach('touch-landscape', {
     body: await page.screenshot(),
     contentType: 'image/png',
   });
   await expectNoBrowserProblems(browserProblems, testInfo);
+});
+
+test('pausa na horizontal volta à capa e permite treinar uma cortada com dois dedos', async ({
+  page,
+}, info) => {
+  const problems = collectBrowserProblems(page);
+  await page.goto('/?debug=1&touch=1&tier=0&seed=13');
+  await page.getByRole('button', { name: 'Pausar partida' }).tap();
+  await expect(page.locator('#menu')).toContainText('PAUSA');
+  const frozen = await readSimulationClock(page);
+  await page.getByRole('button', { name: 'COMANDOS' }).tap();
+  await expect(page.locator('#menu')).toContainText('Lado esquerdo');
+  await page.getByRole('button', { name: 'VOLTAR' }).tap();
+  await page.getByRole('button', { name: 'SAIR PARA O MENU' }).tap();
+  await expect(page.locator('.title-panel')).toBeVisible();
+  expect((await readSimulationClock(page)).tick).toBe(frozen.tick);
+  await page.getByRole('button', { name: 'TREINO', exact: true }).tap();
+  await expect(page.locator('#meter')).toBeHidden();
+  const guide = page.locator('#play-guide');
+  const cdp = await page.context().newCDPSession(page);
+  const stick = { x: 700, y: 240, id: 1 };
+  const action = { x: 100, y: 200, id: 2 };
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [stick] });
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [{ ...stick, x: 650 }],
+  });
+  await expect(guide.locator('.recipient')).toContainText('MARINA', { timeout: 20000 });
+  await expect(guide).toHaveClass(/focus/, { timeout: 20000 });
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [{ ...stick, x: 750 }],
+  });
+  await page.waitForSelector('#play-guide .timing.now');
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ ...stick, x: 750 }, action],
+  });
+  await expect
+    .poll(async () => (await readActionSnapshot(page)).lastTechnique, { timeout: 20000 })
+    .toBe('power-spike');
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(page.locator('#shot-speed')).toContainText('ATAQUE');
+  await expectNoBrowserProblems(problems, info);
 });

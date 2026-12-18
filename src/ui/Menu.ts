@@ -57,6 +57,7 @@ export class Menu {
   onCosmeticSelect: ((category: CosmeticCategory, id: string) => void) | null = null;
   onPreferencesChange: ((patch: PreferencePatch) => void) | null = null;
   onResetProgress: (() => void) | null = null;
+  onTitle: (() => void) | null = null;
   onResume: (() => void) | null = null;
   onSelectionChange: ((difficulty: 0 | 1 | 2, format: 0 | 1 | 2) => void) | null = null;
   private countdownId: ReturnType<typeof setInterval> | null = null;
@@ -85,6 +86,7 @@ export class Menu {
 
   showTitle(): void {
     this.clearCountdown();
+    this.onTitle?.();
     this.escapeAction = () => {};
     this.root.style.display = 'flex';
     this.root.innerHTML = titleScreen(this.difficulty, this.format, this.touchMode);
@@ -409,7 +411,7 @@ export class Menu {
       .querySelector('#btn-options-portrait')!
       .addEventListener('click', () => this.showOptions('portrait', mode));
     this.root.querySelector('#btn-quit-portrait')!.addEventListener('click', () => {
-      location.reload();
+      this.showTitle();
     });
   }
 
@@ -498,7 +500,7 @@ export class Menu {
     };
     this.root.style.display = 'flex';
     this.root.innerHTML = `
-      <div class="panel">
+      <div class="panel pause-panel">
         <h2>PAUSA</h2>
         <button id="btn-resume" class="big-btn">CONTINUAR</button>
         <button id="btn-options-pause" class="ghost-btn">OPÇÕES</button>
@@ -515,7 +517,7 @@ export class Menu {
     this.root
       .querySelector('#btn-options-pause')!
       .addEventListener('click', () => this.showOptions('pause'));
-    this.root.querySelector('#btn-quit')!.addEventListener('click', () => location.reload());
+    this.root.querySelector('#btn-quit')!.addEventListener('click', () => this.showTitle());
   }
 
   showVictory(homeWon: boolean, stats: MatchStats, scoreline: string, practice = false): void {

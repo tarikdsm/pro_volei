@@ -6,10 +6,9 @@ import type { SafeInsets, ViewportSize } from '../systems/camera/CameraFrame';
 // Rótulos de acessibilidade (role + aria-label, pt-BR) dos controles de toque.
 export const TOUCH_A11Y = {
   'tc-move-zone': { role: 'application', ariaLabel: 'Direcional de movimento' },
+  'tc-pause': { role: 'button', ariaLabel: 'Pausar partida' },
   'tc-action-zone': { role: 'button', ariaLabel: 'Sacar, passar, pular ou bloquear' },
 } as const;
-
-const TOUCH_KNOB_RADIUS = 29;
 
 /** Controles touch ligados diretamente ao vocabulário semântico do jogo. */
 export class TouchControls {
@@ -25,6 +24,7 @@ export class TouchControls {
   private baseCy = 0;
   private stickRadius = 52;
   private stickTravelRadius = 23;
+  onPause: (() => void) | null = null;
 
   constructor(
     parent: HTMLElement,
@@ -39,6 +39,7 @@ export class TouchControls {
           ${[0, 120, 240].map((angle) => `<path transform="rotate(${angle} 50 50)" d="M50 50Q64 29 50 4M68 68Q83 33 69 8"/>`).join('')}
         </svg></div></div>
       <div id="tc-move-zone"><div id="tc-stick" aria-hidden="true"><div id="tc-knob"></div></div></div>
+      <button type="button" id="tc-pause"></button>
     `;
     parent.appendChild(this.root);
     this.moveZone = this.root.querySelector('#tc-move-zone')!;
@@ -54,6 +55,7 @@ export class TouchControls {
         element.setAttribute('aria-label', a11y.ariaLabel);
       }
     }
+    this.root.querySelector('#tc-pause')!.addEventListener('click', () => this.onPause?.());
     this.bindStick();
     this.bindAction();
     this.refreshLayout();
@@ -67,9 +69,10 @@ export class TouchControls {
   ): void {
     const layout = solveTouchLayout(viewport, insets);
     this.stickRadius = layout.stickRadius;
-    this.stickTravelRadius = Math.max(1, layout.stickRadius - TOUCH_KNOB_RADIUS);
+    const knobRadius = Math.round(0.52 * layout.stickRadius);
+    this.stickTravelRadius = layout.stickRadius - knobRadius;
     this.stickBase.style.setProperty('--touch-stick-diameter', `${layout.stickRadius * 2}px`);
-    this.stickBase.style.setProperty('--touch-knob-diameter', `${TOUCH_KNOB_RADIUS * 2}px`);
+    this.stickBase.style.setProperty('--touch-knob-diameter', `${knobRadius * 2}px`);
     this.placeRect(this.actionZone, layout.action);
     this.placeRect(this.moveZone, layout.movement);
     if (this.actionPointer === null) {
@@ -150,6 +153,9 @@ export class TouchControls {
     const radius = this.stickTravelRadius;
     let dx = pointerX - this.baseCx;
     let dy = pointerY - this.baseCy;
+    // O curso físico do dedo é maior que o do botão gráfico. Mesmo na tela menor,
+    // há espaço para mirar devagar antes de chegar à inclinação máxima.
+    const axis = screenAxisFromStick(dx, dy, this.stickRadius * 0.83, 0.16);
     const length = Math.hypot(dx, dy);
     if (length > radius) {
       dx = (dx / length) * radius;
@@ -157,7 +163,7 @@ export class TouchControls {
     }
 
     this.knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
-    this.input.setMove('touch', screenAxisFromStick(dx, dy, radius), this.now());
+    this.input.setMove('touch', axis, this.now());
   }
 
   private bindAction(): void {

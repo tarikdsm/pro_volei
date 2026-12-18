@@ -68,7 +68,7 @@ export function controlGuide(): string {
         <tr><th>Mouse</th><td>Aponte na quadra</td><td>Esquerdo</td><td>Direito</td></tr>
         <tr><th>PS5</th><td>Analógico esquerdo ou cruzeta</td><td>× ou R2</td><td>Options</td></tr>
         <tr><th>Xbox</th><td>Analógico esquerdo ou cruzeta</td><td>A ou RT</td><td>Menu</td></tr>
-        <tr><th>Toque</th><td>Lado direito</td><td>Lado esquerdo</td><td>Gire a tela</td></tr>
+        <tr><th>Toque</th><td>Lado direito</td><td>Lado esquerdo</td><td>Ⅱ ou gire a tela</td></tr>
       </tbody>
     </table>
     <p>Para ativar um controle conectado, mova o analógico ou aperte um botão.</p>

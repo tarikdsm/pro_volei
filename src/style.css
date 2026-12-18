@@ -349,6 +349,48 @@ body,
   transform: translate(-50%, -50%) scale(0.92);
   filter: brightness(1.15);
 }
+#tc-pause {
+  position: absolute;
+  left: calc(10px + var(--safe-area-left));
+  top: calc(6px + var(--safe-area-top));
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  touch-action: manipulation;
+  background: #031532cd;
+  border: 1px solid #bee9ff87;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px #08163144;
+}
+#tc-pause::before {
+  content: '';
+  width: 6px;
+  height: 17px;
+  border-inline: 4px solid white;
+}
+#tc-pause:active {
+  background: #115594;
+}
+body.touch #fps {
+  left: calc(60px + var(--safe-area-left));
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #menu .pause-panel {
+    width: min(420px, 94vw);
+    padding: 12px 25px;
+  }
+  #menu .pause-panel .big-btn,
+  #menu .pause-panel .ghost-btn {
+    margin-top: 7px;
+    padding: 9px;
+  }
+  #menu .pause-panel h2 {
+    font-size: 25px;
+    margin-bottom: 4px;
+  }
+}
 /* Gate de orientação (5A): a instrução de girar vive no menu de portrait (#portrait-break). */
 @media (orientation: portrait) {
   body.touch.portrait-blocked #touch-controls {

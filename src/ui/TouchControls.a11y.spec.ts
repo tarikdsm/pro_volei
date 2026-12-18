@@ -4,8 +4,8 @@ import { TOUCH_A11Y } from './TouchControls';
 // Trava a rotulagem de acessibilidade dos controles de toque contra regressão, sem precisar
 // de DOM: os atributos são aplicados a partir deste mapa exportado (ver TouchControls.ts).
 describe('TOUCH_A11Y — rótulos de acessibilidade dos controles de toque', () => {
-  it('cobre apenas ação e movimento; portrait substitui a pausa mobile', () => {
-    expect(Object.keys(TOUCH_A11Y).sort()).toEqual(['tc-action-zone', 'tc-move-zone']);
+  it('cobre ação, movimento e pausa sem exigir rotação', () => {
+    expect(Object.keys(TOUCH_A11Y).sort()).toEqual(['tc-action-zone', 'tc-move-zone', 'tc-pause']);
   });
 
   it('todo controle tem role e aria-label não vazios', () => {

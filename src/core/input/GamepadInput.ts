@@ -51,7 +51,9 @@ export class GamepadInput {
 
   get layout(): 'ps' | 'xbox' | null {
     if (!this.pad) return null;
-    return /dualsense|playstation|054c|wireless controller/i.test(this.pad.id) ? 'ps' : 'xbox';
+    return /dualsense|dualshock|playstation|054c|^wireless controller$/i.test(this.pad.id)
+      ? 'ps'
+      : 'xbox';
   }
 
   reset(): void {

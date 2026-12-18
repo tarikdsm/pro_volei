@@ -58,6 +58,15 @@ export class HUD {
   }
 
   show(visible: boolean): void {
+    if (visible) {
+      this.banner('');
+      this.hint('');
+      this.caption('', 0);
+      this.serveMeter(false);
+      this.zoneHint(null);
+      this.speedEl.hidden = true;
+      this.speedTimer = 0;
+    }
     this.root.style.display = visible ? 'block' : 'none';
   }
 

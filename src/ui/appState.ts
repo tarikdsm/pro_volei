@@ -5,7 +5,7 @@
 //  - togglePause alterna somente entre jogo e pausa, nunca sai do title/ended.
 export type AppState = 'title' | 'playing' | 'paused' | 'ended';
 
-export type AppEvent = 'start' | 'togglePause' | 'resume' | 'matchEnded';
+export type AppEvent = 'start' | 'togglePause' | 'resume' | 'matchEnded' | 'returnToTitle';
 
 /**
  * Reducer puro do estado do app. Regras:
@@ -25,6 +25,8 @@ export function nextAppState(state: AppState, ev: AppEvent): AppState {
       return state;
     case 'resume':
       return state === 'paused' ? 'playing' : state;
+    case 'returnToTitle':
+      return 'title';
     case 'matchEnded':
       return 'ended';
   }

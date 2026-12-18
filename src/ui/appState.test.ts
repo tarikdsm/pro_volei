@@ -27,6 +27,13 @@ describe('nextAppState', () => {
     expect(nextAppState('playing', 'resume')).toBe('playing');
   });
 
+  it.each(['paused', 'playing', 'ended'] as const)(
+    'volta ao título sem recarregar durante %s',
+    (state) => {
+      expect(nextAppState(state, 'returnToTitle')).toBe('title');
+    },
+  );
+
   it('matchEnded leva qualquer estado a ended', () => {
     expect(nextAppState('playing', 'matchEnded')).toBe('ended');
     expect(nextAppState('paused', 'matchEnded')).toBe('ended');

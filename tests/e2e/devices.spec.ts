@@ -76,3 +76,65 @@ test('mouse projeta o cursor no piso e usa o mesmo gesto do saque', async ({ pag
   await expect(page.locator('#btn-resume')).toBeVisible();
   await expectNoBrowserProblems(errors, info);
 });
+
+test('controle Xbox usa o analógico, RT no saque e Menu para pausar e voltar', async ({
+  page,
+}, info) => {
+  const errors = collectBrowserProblems(page);
+  await page.addInitScript(() => {
+    const pad = {
+      id: 'Xbox Wireless Controller',
+      connected: true,
+      mapping: 'standard',
+      axes: [0, 0],
+      index: 0,
+      buttons: Array.from({ length: 17 }, () => ({ value: 0, pressed: false })),
+    };
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
+  });
+  const button = (index: number, value: number) =>
+    page.evaluate(
+      ([i, v]) => {
+        (navigator.getGamepads()[0]!.buttons[i] as { value: number }).value = v;
+      },
+      [index, value],
+    );
+  await page.goto('/?tier=0&debug=1&seed=1');
+  await expect(page.locator('.device-strip .xbox')).toBeVisible();
+  await expect(page.locator('.device-strip .ps')).toBeHidden();
+  await button(0, 1);
+  await expect(page.locator('#menu')).toBeHidden();
+  await button(0, 0);
+  await forceActionServeScenario(page);
+  await page.evaluate(() => {
+    (navigator.getGamepads()[0]!.axes as number[])[0] = 0.58;
+  });
+  await expect.poll(async () => (await readScreenAxis(page)).right).toBeCloseTo(0.488, 2);
+  await button(7, 0.8);
+  await expect.poll(async () => (await readActionSnapshot(page)).charge).toBeGreaterThan(0.45);
+  await button(7, 0);
+  await expect.poll(async () => (await readActionSnapshot(page)).lastTechnique).toBe('power-serve');
+  await button(9, 1);
+  await expect(page.locator('#btn-resume')).toBeVisible();
+  await button(9, 0);
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
+  await button(9, 1);
+  await expect(page.locator('#menu')).toBeHidden();
+  await button(9, 0);
+  await expectNoBrowserProblems(errors, info);
+});
+
+test('teclado acessa o guia, retorna com foco e aciona a opção com Espaço', async ({ page }) => {
+  await page.goto('/?tier=0');
+  await page.keyboard.press('End');
+  await expect(page.locator('#btn-controls')).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(page.locator('.controls-panel')).toContainText('Cortada');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#btn-controls')).toBeFocused();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Space');
+  await expect(page.locator('#opt-diff button').first()).toHaveAttribute('aria-pressed', 'true');
+});

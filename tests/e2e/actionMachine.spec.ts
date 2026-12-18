@@ -19,14 +19,14 @@ test('tap, hold e pausa seguem a gramática única sem disparo fantasma', async 
 
   await forceActionServeScenario(page);
   await page.keyboard.down('Space');
-  await page.waitForTimeout(500);
+  await expect.poll(async () => (await readActionSnapshot(page)).charge).toBeGreaterThan(0.45);
   await page.keyboard.up('Space');
   await expect.poll(async () => (await readActionSnapshot(page)).lastTechnique).toBe('power-serve');
   expect((await readActionSnapshot(page)).lastCharge).toBeGreaterThan(0.4);
 
   await forceActionServeScenario(page);
   await page.keyboard.down('Space');
-  await page.waitForTimeout(300);
+  await expect.poll(async () => (await readActionSnapshot(page)).charge).toBeGreaterThan(0.2);
   await page.keyboard.press('Escape');
   await expect(page.locator('#menu')).toContainText('PAUSA');
   await page.keyboard.up('Space');

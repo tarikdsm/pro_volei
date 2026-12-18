@@ -39,6 +39,8 @@ describe('GamepadInput', () => {
   it.each([
     ['DualSense', 'ps'],
     ['Xbox Series X', 'xbox'],
+    ['Xbox Wireless Controller', 'xbox'],
+    ['Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)', 'ps'],
   ])('combina ação e gatilho do %s', (id, layout) => {
     const { adapter, hub, buttons, playEffect } = gamepad(id);
     buttons[0].pressed = true;

@@ -14,7 +14,7 @@ export function bindMenuFocusNavigation(root: HTMLElement, onEscape: () => void)
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopImmediatePropagation();
-      onEscape();
+      if (!event.repeat) onEscape();
       return;
     }
     const controls = Array.from(
@@ -23,6 +23,26 @@ export function bindMenuFocusNavigation(root: HTMLElement, onEscape: () => void)
       ),
     ).filter((element) => element.offsetParent !== null);
     const current = controls.indexOf(document.activeElement as HTMLElement);
+    // O gesto da partida não deve retomar a pausa ou reiniciar durante a rotação.
+    if (event.code === 'Space' && root.querySelector('.pause-panel,#portrait-break')) {
+      event.preventDefault();
+      return;
+    }
+    if (event.code === 'Space' || event.key === 'Enter') {
+      if (current < 0 || event.code === 'Space') {
+        event.preventDefault();
+        if (!event.repeat)
+          (controls[current] ?? root.querySelector<HTMLElement>('.big-btn:enabled'))?.click();
+      }
+      return;
+    }
+    if (
+      controls[current] instanceof HTMLInputElement &&
+      ['ArrowLeft', 'ArrowRight'].includes(event.key)
+    ) {
+      event.stopPropagation(); // mantém o comportamento nativo do slider sem mover a atleta
+      return;
+    }
     const next = nextFocusIndex(controls.length, current, event.key);
     if (next === null) return;
     event.preventDefault();

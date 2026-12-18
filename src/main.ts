@@ -259,6 +259,7 @@ function refreshCosmeticsMenu(): void {
 refreshCosmeticsMenu();
 menu.setPreferencesState(initialSave.preferences);
 const touch = isTouch ? new TouchControls(app, input) : null;
+if (touch) touch.onPause = togglePause;
 window.addEventListener('blur', () => touch?.resetPointers());
 hud.show(false);
 
@@ -545,6 +546,7 @@ function startConfiguredMatch(
   awayTacticalProfile?: CupMatchConfig['awayTacticalProfile'],
 ): void {
   slowMotionClock.trigger(1, 0);
+  if (!portraitBlocked) audio.resume();
   audio.uiClick();
   appState = nextAppState(appState, 'start');
   activatePwaUpdateIfSafe();
@@ -590,6 +592,20 @@ function startCupFromMenu(): void {
   activeCupMatch = cupMatch;
   startConfiguredMatch(cupMatch.difficulty, cupMatch.format, cupMatch.awayTacticalProfile);
 }
+menu.onTitle = () => {
+  if (appState === 'title') return;
+  appState = nextAppState(appState, 'returnToTitle');
+  cancelGameplayInput('pause');
+  activeCupMatch = null;
+  lastVictory = null;
+  lastCupResult = null;
+  audio.suspend();
+  hud.show(false);
+  touch?.show(false);
+  updateTouchOrientationPresentation();
+  activatePwaUpdateIfSafe();
+  markCameraLayoutDirty();
+};
 menu.onStart = startMatchFromMenu;
 menu.onPractice = () => {
   activeMatchMode = 'practice';
@@ -635,7 +651,8 @@ menu.onResume = () => {
   cancelGameplayInput(portraitBlocked ? 'portrait' : 'pause');
   updateTouchOrientationPresentation();
   audio.uiClick();
-  audio.resume(); // retoma o áudio caso o contexto tenha sido suspenso durante a pausa
+  if (portraitBlocked) menu.showPortraitBreak(activeMatchMode);
+  else audio.resume();
   markCameraLayoutDirty();
 };
 
@@ -660,8 +677,11 @@ function togglePause(): void {
     menu.showPause();
   } else if (previous === 'paused') {
     match.snapPresentation();
-    menu.hide();
-    audio.resume();
+    if (portraitBlocked) menu.showPortraitBreak(activeMatchMode);
+    else {
+      menu.hide();
+      audio.resume();
+    }
   }
   updateTouchOrientationPresentation();
   markCameraLayoutDirty();

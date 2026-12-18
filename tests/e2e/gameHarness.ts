@@ -218,7 +218,7 @@ export async function openWithTouch(page: Page): Promise<void> {
   await expect(page.locator('#tc-action-zone')).toBeVisible();
   await expect(page.locator('#tc-stick')).toBeVisible();
   await expect(page.locator('#tc-action')).toBeVisible();
-  await expect(page.locator('#tc-pause')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Pausar partida' })).toBeVisible();
   await expect
     .poll(() => page.evaluate(() => Boolean((window as unknown as { __match?: unknown }).__match)))
     .toBe(true);
