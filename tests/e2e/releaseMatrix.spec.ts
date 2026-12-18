@@ -44,6 +44,19 @@ test('artefato inicia uma partida sem erro nas engines de release', async ({ pag
   await expect(page.locator('#menu')).toBeHidden();
   await expect(page.locator('#hud')).toBeVisible();
   await expect(page.locator('canvas')).toBeVisible();
+  // Mede a geometria que aparece na partida depois do carregamento progressivo.
+  await page.waitForFunction(() => {
+    const match = (window as unknown as { __match?: import('../../src/game/Match').Match }).__match;
+    if (!match) return false;
+    let styled = 0;
+    for (const team of [match.home, match.away]) {
+      team.group.traverse((node) => {
+        const mesh = node as import('three').SkinnedMesh;
+        if (mesh.geometry?.hasAttribute('fiber')) styled++;
+      });
+    }
+    return styled === 12;
+  });
   const before = await readSimulationClock(page);
   await expect
     .poll(async () => (await readSimulationClock(page)).tick)

@@ -35,7 +35,7 @@ import { detectMotionProfile } from './systems/camera/MotionProfile';
 import { createSafeFrame } from './ui/SafeFrameLayout';
 import type { SafeFrame, ScreenRect } from './systems/camera/CameraFrame';
 import { parseSeed, RandomHub } from './core/random';
-import { RallyJournal, type RallyJournalEntry } from './game/simulation/RallyJournal';
+import type { RallyJournal, RallyJournalEntry } from './game/simulation/RallyJournal';
 import type { SimulationTelemetryPort } from './game/simulation/SimulationTelemetry';
 import { loadAudioSettings, type AudioSettingsStorage } from './core/audio/AudioSettings';
 import { registerPwa, type PwaCoordinator } from './platform/PwaCoordinator';
@@ -115,6 +115,8 @@ const matchSeed = parseSeed(new URLSearchParams(location.search).get('seed')) ??
 const randomHub = new RandomHub(matchSeed);
 const debugEnabled = exporDebugHabilitado({ dev: import.meta.env.DEV, search: location.search });
 const autoplay = debugEnabled && new URLSearchParams(location.search).has('autoplay');
+// Só ferramentas de reprodução usam serialização e hash a cada quadro.
+const Journal = debugEnabled ? (await import('./game/simulation/RallyJournal')).RallyJournal : null;
 let debugJournal: RallyJournal | null = null;
 const debugTelemetry: SimulationTelemetryPort | undefined = debugEnabled
   ? { emit: (event) => debugJournal?.emit(event) }
@@ -186,6 +188,7 @@ const forcedTier =
 const initialTier = forcedTier ? tierParam : isTouch ? 1 : 2;
 const quality = new QualityManager(initialTier, !forcedTier);
 const fpsMeter = new FpsMeter();
+let setAthleteDetail: ((tier: number) => void) | undefined;
 let applyTeamShadowQuality: (enabled: boolean) => void = () => {};
 function applyQualityTier(tier: number): void {
   const q = QUALITY_TIERS[tier];
@@ -195,6 +198,7 @@ function applyQualityTier(tier: number): void {
   arenaFocus.setEnabled(tier > 0);
   effects.particleScale = q.particleScale;
   applyTeamShadowQuality(!isTouch && tier > 0);
+  setAthleteDetail?.(tier);
   // Environment só nos tiers médio/alto — no baixo, economiza amostragem por fragmento.
   scene.environment = tier >= 1 ? arenaReflections() : null;
 }
@@ -654,8 +658,8 @@ function startConfiguredMatch(
   appState = nextAppState(appState, 'start');
   activatePwaUpdateIfSafe();
   hud.show(true);
-  if (debugEnabled) {
-    debugJournal = new RallyJournal({
+  if (Journal) {
+    debugJournal = new Journal({
       seed: matchSeed,
       difficulty,
       format,
@@ -1051,4 +1055,19 @@ if (galleryEnabled) {
   });
 } else {
   requestAnimationFrame(frame);
+  // A primeira cena já tem modelos completos. Assim que o título aparece
+  // instalamos os detalhes da malha sem interromper os comandos ou o replay.
+  requestAnimationFrame(() => {
+    void import('./entities/rig/detail/AthleteDetail').then(
+      ({ detailCast }) => {
+        const cast = [...match.home.athletes, ...match.away.athletes].map((a) => a.char);
+        setAthleteDetail = detailCast([...cast, referee.character], isTouch);
+        setAthleteDetail(quality.tier);
+        markCameraLayoutDirty();
+      },
+      () => {
+        /* A malha original permanece disponível em falha de leitura local. */
+      },
+    );
+  });
 }

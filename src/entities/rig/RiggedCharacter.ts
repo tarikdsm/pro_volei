@@ -9,7 +9,11 @@ import {
   type CharLook,
   type CharVisual,
 } from '../PlayerCharacter';
-import { buildAthleteBodyParts, type BodyRegion } from './AthleteBodyGeometry';
+import {
+  buildAthleteBodyParts,
+  type BodyRegion,
+  type AthleteBodyOptions,
+} from './AthleteBodyGeometry';
 import { buildAthleteSkeleton, type AthleteSkeletonRig } from './AthleteSkeleton';
 import { poseFor, locomotionPose } from './athletePoses';
 import { classifyLocomotion } from './locomotion';
@@ -62,6 +66,14 @@ export class RiggedCharacter implements CharVisual {
   jumpY = 0;
   guard = false;
 
+  readonly meshes = new Map<
+    BodyRegion,
+    THREE.SkinnedMesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
+  >();
+  readonly form: AthleteBodyOptions;
+  get boneIndex() {
+    return this.rig.boneIndex;
+  }
   private readonly body = new THREE.Group();
   private readonly rig: AthleteSkeletonRig;
   private readonly poses: PoseInterpolation;
@@ -131,15 +143,16 @@ export class RiggedCharacter implements CharVisual {
     };
 
     this.body.add(this.rig.rootBone);
-    const parts = buildAthleteBodyParts(this.rig.boneIndex, {
+    this.form = {
       hairstyle: look.hairstyle ?? 'short',
       number: look.number,
       heightScale: this.heightScale,
       buildScale,
-    });
-    for (const part of parts) {
+    };
+    for (const part of buildAthleteBodyParts(this.rig.boneIndex, this.form)) {
       materials[part.region].vertexColors = true;
       const mesh = new THREE.SkinnedMesh(part.geometry, materials[part.region]);
+      this.meshes.set(part.region, mesh);
       if (part.region === 'shoes') this.expression = mesh.morphTargetInfluences;
       // Bind com matriz identidade: os vértices já estão no espaço de mundo do rest pose.
       mesh.bind(this.rig.skeleton, new THREE.Matrix4());

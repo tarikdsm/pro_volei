@@ -7,7 +7,7 @@ import {
 } from 'three';
 import { ATHLETE_REST_POSE, type AthleteJointName } from './AthleteSkeleton';
 
-type Anchor = AthleteJointName | [AthleteJointName, AthleteJointName, number];
+export type Anchor = AthleteJointName | [AthleteJointName, AthleteJointName, number];
 
 /** Seção elíptica local em metros, de baixo para cima. Peso = participação do segundo osso. */
 type Ring = [

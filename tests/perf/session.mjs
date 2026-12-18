@@ -33,7 +33,6 @@ async function serveBuild() {
     const zipped = gzipSync(raw);
     const body = zipped.length < raw.length ? zipped : raw;
     bytes += body.length;
-    if (/^\/assets\/index-.*\.js$/.test(route)) entryBytes += body.length;
     files.set(route, {
       body,
       headers: {
@@ -44,8 +43,19 @@ async function serveBuild() {
       },
     });
   }
-  if (!files.has('/index.html') || !files.has('/sw.js') || !entryBytes)
+  if (!files.has('/index.html') || !files.has('/sw.js'))
     throw new Error('Execute npm run build antes do perfil.');
+  // O Vite pode separar Three.js e o esqueleto em módulos pré-carregados.
+  // A conta inclui toda a entrada declarada no HTML, uma vez por arquivo.
+  const html = await readFile('dist/index.html', 'utf8');
+  const initial = new Set(
+    Array.from(html.matchAll(/(?:src|href)="\.?([^"]+\.js)"/g), (match) => match[1]),
+  );
+  for (const route of initial) {
+    if (!files.has(route)) throw new Error(`Módulo inicial ausente: ${route}`);
+    entryBytes += files.get(route).body.length;
+  }
+  if (!entryBytes) throw new Error('Nenhum módulo de entrada no HTML.');
   const server = createServer((request, response) => {
     const route = request.url.split('?')[0];
     const file = files.get(route === '/' ? '/index.html' : route);

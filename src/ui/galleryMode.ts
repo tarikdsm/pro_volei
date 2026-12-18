@@ -2,6 +2,7 @@
 // em duas fileiras, ciclo fixo de poses por relógio acumulado — para screenshots comparáveis
 // nos viewports do design (§5.3). Não participa do bundle de gameplay além do branch no boot.
 import * as THREE from 'three';
+import { applyAthleteDetail } from '../entities/rig/detail/AthleteDetail';
 import { COLORS } from '../core/constants';
 import type { CharAction } from '../entities/PlayerCharacter';
 import { RiggedCharacter } from '../entities/rig/RiggedCharacter';
@@ -44,6 +45,7 @@ export function startGalleryMode(
       const char = new RiggedCharacter({ jersey: row.jersey, shorts: row.shorts, ...entry });
       // Colunas intercaladas: a fileira de trás aparece nos vãos da fileira da frente.
       char.root.position.set((index - 2.5) * 1.15 + rowIndex * 0.55, 0, row.z);
+      applyAthleteDetail(char, 2);
       scene.add(char.root);
       characters.push(char);
     });

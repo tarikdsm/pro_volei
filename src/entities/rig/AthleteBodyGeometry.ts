@@ -17,7 +17,7 @@ export interface AthleteBodyOptions {
   readonly buildScale?: number;
 }
 
-type Surfaces = Record<BodyRegion, ProfileMesh>;
+export type Surfaces = Record<BodyRegion, ProfileMesh>;
 const INK = 0x11182b;
 const RIM = 0xdcefff;
 const ACCENT = 0xfce555;
@@ -415,10 +415,10 @@ function expressions(g: BufferGeometry, first: number, height: number, width: nu
   ];
 }
 
-export function buildAthleteBodyParts(
+export function makeSurfaces(
   boneIndex: Readonly<Record<AthleteJointName, number>>,
   options: AthleteBodyOptions,
-): readonly AthleteBodyPart[] {
+): Surfaces {
   const mesh = () => new ProfileMesh(boneIndex, options.heightScale ?? 1, options.buildScale ?? 1);
   const surfaces: Surfaces = {
     skin: mesh(),
@@ -433,6 +433,14 @@ export function buildAthleteBodyParts(
     arms(surfaces, side);
     legs(surfaces, side);
   }
+  return surfaces;
+}
+
+export function buildAthleteBodyParts(
+  boneIndex: Readonly<Record<AthleteJointName, number>>,
+  options: AthleteBodyOptions,
+): readonly AthleteBodyPart[] {
+  const surfaces = makeSurfaces(boneIndex, options);
   const number = options.number ?? 0;
   // A faixa acompanha a cabeça. Não recebe a deformação das sobrancelhas.
   if (number % 4 === 2) {

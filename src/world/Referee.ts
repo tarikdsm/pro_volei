@@ -6,6 +6,7 @@ import { RiggedCharacter } from '../entities/rig/RiggedCharacter';
  * das atletas. O gesto e o olhar avançam exclusivamente pelo relógio da partida. */
 export class Referee {
   readonly group: THREE.Group;
+  readonly character: RiggedCharacter;
   private readonly left: THREE.Object3D;
   private readonly right: THREE.Object3D;
   private readonly head: THREE.Object3D;
@@ -28,6 +29,7 @@ export class Referee {
       },
       { decalTexture: null },
     );
+    this.character = official;
     this.group = official.root;
     this.group.position.set(0, 1.51, -(COURT.halfWidth + 1.55));
     this.left = this.group.getObjectByName('upperArmL')!;
