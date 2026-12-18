@@ -31,7 +31,12 @@ export function makeShirt(color: number, width: number, height: number): MeshSta
         vec3 trim = mix(vec3(0.11,0.96,1.0),vec3(1.0,0.69,0.12),step(jersey.b,jersey.r));
         jersey *= 0.59 + smoothstep(0.03,0.57,h)*0.55;
         jersey *= 1.0 - 0.35 * smoothstep(0.0,0.013,edge);
-        jersey *= 1.0 + (1.0-smoothstep(0.1,0.46,h)) * 0.17*sin(curve*77.0);
+        float waist = (1.-smoothstep(.16,.54,h));
+        float fold=109.*h+3.5*sin(17.*vKit.x+6.*h)+14.*vKit.x;
+        float close=1.-smoothstep(.003,.013,fwidth(vKit.x));
+        jersey*=1.+waist*(.09*sin(curve*77.)+close*.125*sin(fold));
+        float stitch=sin(530.*vKit.y)*sin(408.*vKit.x);
+        jersey*=1.+.064*stitch*(1.-smoothstep(.002,.005,fwidth(vKit.y)));
         diffuseColor.rgb = mix(jersey, trim, clamp(detail*0.8 + seam,0.0,1.0));
       `,
       );

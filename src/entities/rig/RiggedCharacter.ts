@@ -14,6 +14,8 @@ import { buildAthleteBodyParts, type BodyRegion } from './AthleteBodyGeometry';
 import { buildAthleteSkeleton, type AthleteSkeletonRig } from './AthleteSkeleton';
 import { poseFor, locomotionPose } from './athletePoses';
 import { classifyLocomotion } from './locomotion';
+import { PoseInterpolation } from './PoseInterpolation';
+import { makeFinish } from './AthleteMaterial';
 import { makeShirt } from './UniformMaterial';
 import { solveTwoBoneIK } from './TwoBoneIK';
 
@@ -63,6 +65,7 @@ export class RiggedCharacter implements CharVisual {
 
   private readonly body = new THREE.Group();
   private readonly rig: AthleteSkeletonRig;
+  private readonly poses: PoseInterpolation;
   private action: CharAction = 'idle';
   private actionTime = 0;
   private runPhase = 0;
@@ -113,21 +116,23 @@ export class RiggedCharacter implements CharVisual {
     this.heightScale = 1.1 * (look.heightScale ?? 1);
     const buildScale = look.buildScale ?? 1;
     this.rig = buildAthleteSkeleton({ heightScale: this.heightScale, buildScale });
+    this.poses = new PoseInterpolation(this.rig.skeleton.bones);
     this.phaseSeed = (look.number % 12) * 0.7;
 
     this.jerseyMaterial = makeShirt(look.jersey, buildScale, this.heightScale);
     this.shortsMaterial = new THREE.MeshStandardMaterial({ color: look.shorts, roughness: 0.75 });
     const materials: Record<BodyRegion, THREE.MeshStandardMaterial> = {
-      skin: new THREE.MeshStandardMaterial({ color: look.skin, roughness: 0.75 }),
+      skin: makeFinish('skin', look.skin, buildScale, this.heightScale),
       jersey: this.jerseyMaterial,
       shorts: this.shortsMaterial,
       shoes: new THREE.MeshStandardMaterial({ color: 0xf5f5f5, roughness: 0.85 }),
-      hair: new THREE.MeshStandardMaterial({ color: look.hair, roughness: 0.9 }),
+      hair: makeFinish('hair', look.hair, buildScale, this.heightScale),
     };
 
     this.body.add(this.rig.rootBone);
     const parts = buildAthleteBodyParts(this.rig.boneIndex, {
       hairstyle: look.hairstyle ?? 'short',
+      number: look.number,
       heightScale: this.heightScale,
       buildScale,
     });
@@ -208,6 +213,14 @@ export class RiggedCharacter implements CharVisual {
       this.action = action;
       this.actionTime = 0;
     }
+  }
+
+  beginPoseStep(): void {
+    this.poses.begin();
+  }
+
+  presentPose(alpha: number): void {
+    this.poses.present(alpha);
   }
 
   presentJump(jumpY: number): void {

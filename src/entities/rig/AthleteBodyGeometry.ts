@@ -12,6 +12,7 @@ export interface AthleteBodyPart {
 export type AthleteHairstyle = 'short' | 'long' | 'ponytail' | 'bun' | 'braid';
 export interface AthleteBodyOptions {
   readonly hairstyle: AthleteHairstyle;
+  readonly number?: number;
   readonly heightScale?: number;
   readonly buildScale?: number;
 }
@@ -274,14 +275,17 @@ function legs({ skin, shoes }: Surfaces, side: 'R' | 'L'): void {
   );
 }
 
-function head({ skin, hair, shoes }: Surfaces, style: AthleteHairstyle): void {
+function head({ skin, hair, shoes }: Surfaces, style: AthleteHairstyle, number: number): void {
+  const width = Math.sin(number * 2.4);
+  const angle = Math.sin(number * 1.71);
+  const spacing = 0.032 + angle * 0.0018;
   // O perfil varia entre queixo, maçãs do rosto, testa e crânio.
   skin.loft(
     'head',
     [
-      [-0.091, 0.033, 0.037, 0.043, 0xe8c3b3],
-      [-0.07, 0.061, 0.062, 0.029, 0xf7decd],
-      [-0.031, 0.081, 0.083, 0.014, 0xffeddf],
+      [-0.091 + 0.004 * angle, 0.033 + width * 0.005, 0.037, 0.043, 0xe8c3b3],
+      [-0.07, 0.061 + width * 0.005, 0.062, 0.029, 0xf7decd],
+      [-0.031, 0.081 + angle * 0.003, 0.083, 0.014, 0xffeddf],
       [0.004, 0.086, 0.092, 0.006],
       [0.036, 0.086, 0.092, 0.002],
       [0.085, 0.07, 0.084, -0.004],
@@ -291,9 +295,15 @@ function head({ skin, hair, shoes }: Surfaces, style: AthleteHairstyle): void {
   );
   for (const sign of [-1, 1]) {
     skin.oval('head', [0.085 * sign, -0.012, 0.003], [0.011, 0.025, 0.016], 0xf1c0ac, 6);
-    shoes.oval('head', [0.032 * sign, 0.005, 0.093], [0.015, 0.0064, 0.004], 0xc8bac0, 8);
-    shoes.oval('head', [0.032 * sign, 0.0058, 0.096], [0.0075, 0.0068, 0.0035], 0x241626, 8);
-    shoes.oval('head', [0.032 * sign - 0.002, 0.0085, 0.099], [0.0016, 0.0016, 0.0014], WHITE, 5);
+    shoes.oval('head', [spacing * sign, 0.005, 0.093], [0.016, 0.0075, 0.004], 0xc8bac0, 8);
+    shoes.oval(
+      'head',
+      [spacing * sign, 0.0058, 0.096],
+      [0.0076, 0.0078, 0.0035],
+      number % 3 === 0 ? 0x34231e : 0x17192b,
+      8,
+    );
+    shoes.oval('head', [spacing * sign - 0.002, 0.0085, 0.099], [0.002, 0.002, 0.0015], WHITE, 5);
     shoes.loft(
       'head',
       [
@@ -302,9 +312,9 @@ function head({ skin, hair, shoes }: Surfaces, style: AthleteHairstyle): void {
       ],
       6,
       {
-        x: 0.032 * sign,
+        x: spacing * sign,
         shape(p) {
-          p.y += sign * p.x * 0.085 - Math.abs(p.x) * 0.14;
+          p.y += sign * p.x * (0.06 + 0.09 * width) - Math.abs(p.x) * 0.14;
           p.z -= sign * p.x * 0.34;
         },
       },
@@ -313,7 +323,7 @@ function head({ skin, hair, shoes }: Surfaces, style: AthleteHairstyle): void {
   skin.loft(
     'head',
     [
-      [-0.027, 0.011, 0.008, 0.097, 0xcf9683],
+      [-0.027, 0.011 + 0.002 * width, 0.008, 0.097, 0xcf9683],
       [-0.018, 0.009, 0.009, 0.099],
       [0.008, 0.006, 0.004, 0.096],
     ],
@@ -340,7 +350,10 @@ function head({ skin, hair, shoes }: Surfaces, style: AthleteHairstyle): void {
           p.z += f * 0.014;
         }
         if (Math.abs(s) > 0.32 && Math.abs(s) < 0.65) c.multiplyScalar(0.68);
-        if (style === 'short' && i > 2) p.x += 0.007 * (i - 2);
+        if (style === 'short' && i > 2) {
+          p.x += 0.007 * (i - 2);
+          p.y += Math.sin(17 * s + 2 * i) * 0.004;
+        }
       },
     },
   );
@@ -396,7 +409,7 @@ function expressions(g: BufferGeometry, first: number, height: number, width: nu
     const x = positions.getX(i) / width;
     const y = positions.getY(i) / height - ATHLETE_REST_POSE.head[1];
     const z = positions.getZ(i) / width;
-    if (z < 0.07) continue;
+    if (z < 0.07 || y > 0.032) continue;
     if (y < -0.03) {
       const tooth = colors.getX(i) > 0.7;
       const curve = (x / 0.023) ** 2;
@@ -434,8 +447,27 @@ export function buildAthleteBodyParts(
     arms(surfaces, side);
     legs(surfaces, side);
   }
+  const number = options.number ?? 0;
+  // A faixa acompanha a cabeça. Não recebe a deformação das sobrancelhas.
+  if (number % 4 === 2) {
+    surfaces.shoes.loft(
+      'head',
+      [
+        [0.032, 0.101, 0.117, -0.01, 0xddba40],
+        [0.038, 0.102, 0.118, -0.01, ACCENT],
+        [0.055, 0.101, 0.118, -0.01, ACCENT],
+        [0.058, 0.1, 0.117, -0.01, WHITE],
+      ],
+      18,
+      {
+        shape(p, _c, _i, s, f) {
+          p.y += f * 0.004 - s * 0.005;
+        },
+      },
+    );
+  }
   const face = surfaces.shoes.count;
-  head(surfaces, options.hairstyle);
+  head(surfaces, options.hairstyle, number);
   return (Object.keys(surfaces) as BodyRegion[]).map((region) => {
     const geometry = surfaces[region].buildGeometry();
     if (region === 'shoes')

@@ -61,6 +61,47 @@ describe('RiggedCharacter', () => {
     expect(body.position.y).toBeCloseTo(0.8, 6);
   });
 
+  it('interpola o giro da cortada e a altura dos ombros sem realimentar o próximo passo', () => {
+    const live = new RiggedCharacter(LOOK, { decalTexture: null });
+    const exact = new RiggedCharacter(LOOK, { decalTexture: null });
+    const pose = (char: RiggedCharacter) => {
+      const values: number[] = [];
+      char.root.traverse((obj) => {
+        if (obj instanceof THREE.Bone)
+          values.push(...obj.position.toArray(), obj.rotation.x, obj.rotation.y, obj.rotation.z);
+      });
+      return values;
+    };
+    let fastest = 0;
+    for (let tick = 0; tick < 42; tick++) {
+      live.beginPoseStep();
+      const from = pose(exact);
+      expect(pose(live)).toEqual(from);
+      for (const char of [live, exact]) {
+        if (tick === 0) char.setAction('spikeWindup');
+        if (tick === 23) char.setAction('spikeHit');
+        char.update(1 / 60);
+      }
+      const to = pose(exact);
+      const index = to.findIndex((v, i) => Math.abs(v - from[i]) > 0.02);
+      if (index !== -1) {
+        fastest = Math.max(fastest, Math.abs(to[index] - from[index]));
+        for (const alpha of [0, 0.22, 0.65, 0.87, 0.22]) {
+          live.presentPose(alpha);
+          expect(pose(live)[index]).toBeCloseTo(
+            from[index] + alpha * (to[index] - from[index]),
+            10,
+          );
+        }
+      }
+      if (tick % 5 === 0) {
+        live.presentPose(1);
+        expect(pose(live)).toEqual(to);
+      }
+    }
+    expect(fastest).toBeGreaterThan(0.04);
+  });
+
   it('poses distintas movem juntas distintas (spikeWindup arma o braço de ataque)', () => {
     const idle = new RiggedCharacter(LOOK, { decalTexture: null });
     const spike = new RiggedCharacter(LOOK, { decalTexture: null });

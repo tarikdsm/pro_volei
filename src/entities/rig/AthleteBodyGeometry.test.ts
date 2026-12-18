@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildAthleteSkeleton } from './AthleteSkeleton';
+import { HOME_ROSTER, AWAY_ROSTER } from './roster';
+import { ATHLETE_REST_POSE, buildAthleteSkeleton } from './AthleteSkeleton';
 import { buildAthleteBodyParts } from './AthleteBodyGeometry';
 
 describe('buildAthleteBodyParts', () => {
@@ -105,15 +106,42 @@ describe('buildAthleteBodyParts', () => {
     }
   });
 
-  it('fica dentro do orçamento de triângulos por atleta', () => {
-    const parts = buildAthleteBodyParts(rig.boneIndex, { hairstyle: 'long' });
-    const triangles = parts.reduce((sum, part) => {
-      const index = part.geometry.getIndex();
-      const count = index ? index.count : part.geometry.getAttribute('position').count;
-      return sum + count / 3;
-    }, 0);
-    expect(triangles).toBeGreaterThan(500); // sanidade: não é um corpo vazio
-    expect(triangles).toBeLessThanOrEqual(4500);
+  it.each([...HOME_ROSTER, ...AWAY_ROSTER])(
+    '$name fica dentro do orçamento de triângulos por atleta',
+    (look) => {
+      const parts = buildAthleteBodyParts(rig.boneIndex, {
+        ...look,
+        hairstyle: look.hairstyle ?? 'short',
+      });
+      const triangles = parts.reduce((sum, part) => {
+        const index = part.geometry.getIndex();
+        const count = index ? index.count : part.geometry.getAttribute('position').count;
+        return sum + count / 3;
+      }, 0);
+      expect(triangles).toBeGreaterThan(500); // sanidade: não é um corpo vazio
+      expect(triangles).toBeLessThanOrEqual(4500);
+    },
+  );
+
+  it('a faixa acompanha a cabeça sem subir com a sobrancelha ou o sorriso', () => {
+    const gear = (number: number) =>
+      buildAthleteBodyParts(rig.boneIndex, { hairstyle: 'short', number }).find(
+        (p) => p.region === 'shoes',
+      )!.geometry;
+    const base = gear(1);
+    const band = gear(2);
+    const position = band.getAttribute('position');
+    const extra = position.count - base.getAttribute('position').count;
+    expect(extra).toBeGreaterThan(0);
+    let crown = 0;
+    for (let i = 0; i < position.count; i++) {
+      if (position.getY(i) < ATHLETE_REST_POSE.head[1] + 0.024 || position.getZ(i) < 0.07) continue;
+      for (const attribute of band.morphAttributes.position!) {
+        expect([attribute.getX(i), attribute.getY(i), attribute.getZ(i)]).toEqual([0, 0, 0]);
+      }
+      crown++;
+    }
+    expect(crown).toBeGreaterThan(2);
   });
 
   it.each(['short', 'long', 'ponytail', 'bun', 'braid'] as const)(

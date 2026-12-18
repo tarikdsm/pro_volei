@@ -53,6 +53,8 @@ export interface CharVisual {
   jumpY: number;
   setAction(a: CharAction): void;
   update(dt: number): void;
+  beginPoseStep?(): void;
+  presentPose?(alpha: number): void;
   presentJump?(jumpY: number): void;
   setCheerTurn?(yaw: number): void;
   /** Locomoção direcional no referencial da atleta (m/s; frente/esquerda positivos). */

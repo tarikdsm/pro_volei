@@ -488,7 +488,7 @@ async function prepareReplay(): Promise<void> {
       child !== matchBall.group && child !== match.home.group && child !== match.away.group,
   );
   const tape = new ReplayTape(
-    [...teams, matchBall.mesh, matchBall.replayMeshes.shadow],
+    [...teams, referee.group, matchBall.mesh, matchBall.replayMeshes.shadow],
     [...overlays, effects.group, matchBall.replayMeshes.trail],
   );
   menu.replay = new ReplayViewer(
@@ -949,12 +949,13 @@ function frame(now: number): void {
   }
   lastActiveForQuality = active;
 
+  const simulatedDt = simulationFrame.steps / SIMULATION_TIMING.hz;
+  // A sinalização pertence ao instante em que o ponto foi decidido.
+  referee.update(simulatedDt);
   if (active && effectiveAccessibility.replayEnabled && !recovery.blocked) {
     menu.replay?.tape.capture(match.state, simulationFrame.simulationSeconds);
   }
-  const simulatedDt = simulationFrame.steps / SIMULATION_TIMING.hz;
   crowd.update(simulatedDt);
-  referee.update(simulatedDt);
   effects.update(simulatedDt);
   court.net.present(simulationFrame.simulationSeconds);
   if (active) {

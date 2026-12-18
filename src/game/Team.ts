@@ -160,6 +160,7 @@ export class Athlete {
     this.previousPos.copy(this.pos);
     this.previousFacing = this.facing;
     this.previousJumpY = this.jumpY;
+    this.char.beginPoseStep?.();
   }
 
   /** Interpola somente o visual entre os dois últimos estados lógicos. */
@@ -171,6 +172,7 @@ export class Athlete {
       lerp(this.previousPos.z, this.pos.z, t),
     );
     this.char.root.rotation.y = lerpAngle(this.previousFacing, this.facing, t);
+    this.char.presentPose?.(t);
     this.char.presentJump?.(lerp(this.previousJumpY, this.jumpY, t));
   }
 
