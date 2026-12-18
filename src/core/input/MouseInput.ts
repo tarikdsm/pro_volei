@@ -6,15 +6,19 @@ interface MouseSink extends InputSink {
 
 /** O mouse aponta para a quadra. O clique primário usa a mesma carga do botão de ação. */
 export function bindMouse(
-  canvas: HTMLCanvasElement,
+  surface: HTMLElement,
   sink: MouseSink,
   active: () => boolean,
   pause: () => void,
 ): () => void {
   let pointer: number | null = null;
+  const canAim = (event: PointerEvent) =>
+    event.pointerType === 'mouse' &&
+    active() &&
+    !(event.target instanceof Element && event.target.closest('button'));
   const aim = (event: PointerEvent) => {
-    if (event.pointerType !== 'mouse' || !active()) return;
-    const rect = canvas.getBoundingClientRect();
+    if (!canAim(event)) return;
+    const rect = surface.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     sink.setCursor(
       {
@@ -27,38 +31,40 @@ export function bindMouse(
   const reset = () => {
     const id = pointer;
     pointer = null;
-    if (id !== null && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+    if (id !== null && surface.hasPointerCapture(id)) surface.releasePointerCapture(id);
   };
   const cancel = (event: PointerEvent) => {
     if (event.pointerId !== pointer) return;
     reset();
     sink.cancelAction('pointer-cancel', performance.now());
   };
-  canvas.addEventListener('pointermove', aim);
-  canvas.addEventListener('pointerleave', (event) => {
+  surface.addEventListener('pointermove', aim);
+  surface.addEventListener('pointerleave', (event) => {
     if (event.pointerType === 'mouse') sink.setCursor(null, performance.now());
   });
-  canvas.addEventListener('pointerdown', (event) => {
-    if (event.pointerType !== 'mouse' || !active()) return;
+  surface.addEventListener('pointerdown', (event) => {
+    if (!canAim(event)) return;
     if (event.button === 2) {
       pause();
       return;
     }
     if (event.button !== 0 || pointer !== null) return;
     pointer = event.pointerId;
-    canvas.setPointerCapture(pointer);
+    surface.setPointerCapture(pointer);
     aim(event);
     sink.setAction('mouse', true, performance.now());
     event.preventDefault();
   });
-  canvas.addEventListener('pointerup', (event) => {
+  surface.addEventListener('pointerup', (event) => {
     if (event.pointerId !== pointer) return;
     reset();
     sink.setAction('mouse', false, performance.now());
   });
-  canvas.addEventListener('contextmenu', (event) => event.preventDefault());
-  canvas.addEventListener('pointercancel', cancel);
-  canvas.addEventListener('lostpointercapture', cancel);
+  surface.addEventListener('contextmenu', (event) => {
+    if (active()) event.preventDefault();
+  });
+  surface.addEventListener('pointercancel', cancel);
+  surface.addEventListener('lostpointercapture', cancel);
   window.addEventListener('blur', reset);
   return reset;
 }

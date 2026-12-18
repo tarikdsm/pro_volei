@@ -125,6 +125,27 @@ afterEach(() => {
 });
 
 describe('AudioEngine.init', () => {
+  it('descarta contatos antigos enquanto o navegador aguarda um gesto, sem perder legendas', () => {
+    const context = Object.assign(new MockAudioContext(), { state: 'suspended' });
+    globalThis.AudioContext = vi.fn(function () {
+      return context;
+    }) as unknown as typeof AudioContext;
+    const audio = new AudioEngine();
+    const caption = vi.fn();
+    audio.setCaptionSink(caption);
+    audio.init();
+    expect(audio.needsGesture).toBe(true);
+    const before = gainNodes.length;
+    audio.hitHard();
+    audio.whistle();
+    audio.applause();
+    expect(caption).toHaveBeenCalled();
+    expect(gainNodes).toHaveLength(before);
+    context.state = 'running';
+    expect(audio.needsGesture).toBe(false);
+    audio.hitHard();
+    expect(gainNodes.length).toBeGreaterThan(before);
+  });
   it('cai em modo silencioso quando a engine não expõe Web Audio', () => {
     globalThis.AudioContext = undefined as unknown as typeof AudioContext;
     const audio = new AudioEngine();

@@ -18,6 +18,7 @@ export class TouchControls {
   private readonly moveZone: HTMLElement;
   private readonly actionButton: HTMLElement;
   private readonly actionZone: HTMLElement;
+  private mixed = false;
   private stickPointer: number | null = null;
   private actionPointer: number | null = null;
   private baseCx = 0;
@@ -60,6 +61,35 @@ export class TouchControls {
     this.bindAction();
     this.refreshLayout();
     this.show(false);
+  }
+
+  /** No híbrido as zonas continuam captando o primeiro toque mesmo com o desenho oculto.
+   * Cliques são tratados pela projeção 3D no pai, inclusive em cima do analógico. */
+  enableMixedInput(parent: HTMLElement, primaryTouch: boolean): void {
+    this.mixed = true;
+    if (!primaryTouch) this.usePeripheral();
+    parent.addEventListener(
+      'pointerdown',
+      (event) => {
+        if (event.pointerType !== 'mouse') this.root.classList.remove('peripheral');
+      },
+      true,
+    );
+    parent.addEventListener('pointermove', (event) => {
+      if (
+        event.pointerType === 'mouse' &&
+        !(event.target instanceof Element && event.target.closest('button'))
+      )
+        this.usePeripheral();
+    });
+    window.addEventListener('keydown', (event) => {
+      if (event.code.startsWith('Arrow')) this.usePeripheral();
+    });
+  }
+
+  usePeripheral(): void {
+    if (this.mixed && this.actionPointer === null && this.stickPointer === null)
+      this.root.classList.add('peripheral');
   }
 
   /** Recalcula hit areas e posições de repouso sem invadir o terço central. */
@@ -118,6 +148,7 @@ export class TouchControls {
   private bindStick(): void {
     const element = this.moveZone;
     element.addEventListener('pointerdown', (event) => {
+      if (this.mixed && event.pointerType === 'mouse') return;
       if (this.stickPointer !== null) return;
       this.stickPointer = event.pointerId;
       const bounds = element.getBoundingClientRect();
@@ -169,6 +200,7 @@ export class TouchControls {
   private bindAction(): void {
     const element = this.actionZone;
     element.addEventListener('pointerdown', (event) => {
+      if (this.mixed && event.pointerType === 'mouse') return;
       if (this.actionPointer !== null) return;
       this.actionPointer = event.pointerId;
       element.setPointerCapture(event.pointerId);

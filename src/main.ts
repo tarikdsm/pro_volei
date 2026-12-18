@@ -92,11 +92,14 @@ const debugWindow = window as unknown as {
   };
 };
 
-// dispositivo de toque? (celular/tablet) — ?touch=1 força para testes no desktop
+// Uma tela sensível ao toque não deve transformar um notebook em celular.
+// A entrada primária define a abertura e a orientação. Outros dispositivos seguem disponíveis.
+const emulateTouch = new URLSearchParams(location.search).has('touch');
+const canTouch = navigator.maxTouchPoints > 0 || 'ontouchstart' in window;
 const isTouch =
+  emulateTouch ||
   matchMedia('(pointer: coarse)').matches ||
-  'ontouchstart' in window ||
-  new URLSearchParams(location.search).has('touch');
+  (canTouch && !matchMedia('(pointer: fine)').matches);
 if (isTouch) document.body.classList.add('touch');
 
 function freshSeed(): number {
@@ -231,6 +234,7 @@ const pad = new GamepadInput(input, (command) => {
 window.addEventListener('blur', () => pad.reset());
 const feedback = new PresentationFeedback([effects, audio, haptics, pad]);
 const hud = new HUD(app, new URLSearchParams(location.search).has('fps'));
+document.getElementById('unlock-audio')!.addEventListener('click', () => audio.init());
 const guide = new PlayGuide(document.getElementById('hud')!, director.camera);
 audio.setCaptionSink(({ text, durationMs }) => hud.caption(text, durationMs));
 hud.setScale(initialSave.preferences.hudScale);
@@ -272,8 +276,11 @@ function refreshCosmeticsMenu(): void {
 }
 refreshCosmeticsMenu();
 menu.setPreferencesState(initialSave.preferences);
-const touch = isTouch ? new TouchControls(app, input) : null;
-if (touch) touch.onPause = togglePause;
+const touch = isTouch || canTouch ? new TouchControls(app, input) : null;
+if (touch) {
+  touch.onPause = togglePause;
+  if (!emulateTouch) touch.enableMixedInput(app, isTouch);
+}
 window.addEventListener('blur', () => touch?.resetPointers());
 hud.show(false);
 
@@ -342,7 +349,12 @@ function slowMo(scale: number, dur: number): void {
 // ---------- estado do app (título → jogo → pausa → fim) ----------
 let appState: AppState = 'title';
 const isPlaying = () => appState === 'playing' && !portraitBlocked && !recovery.blocked;
-const resetMouse = bindMouse(renderer.domElement, input, isPlaying, togglePause);
+const resetMouse = bindMouse(
+  emulateTouch ? renderer.domElement : app,
+  input,
+  isPlaying,
+  togglePause,
+);
 let pwaCoordinator: PwaCoordinator | null = null;
 function activatePwaUpdateIfSafe(): void {
   pwaCoordinator?.activateUpdateIfSafe();
@@ -843,6 +855,7 @@ function frame(now: number): void {
   if (document.body.dataset.gamepad !== gamepadLayout)
     document.body.dataset.gamepad = gamepadLayout;
   const active = isPlaying();
+  hud.audioPrompt(visualDt, active && document.visibilityState === 'visible' && audio.needsGesture);
   const cameraBasis = active ? director.inputBasis() : undefined;
   const simulationFrame = fixedStepRunner.advance(now, {
     paused: !active,
@@ -854,6 +867,11 @@ function frame(now: number): void {
       ) {
         pad.useOtherDevice();
       }
+      if (
+        touch &&
+        inputFrame.actionEdges.some((edge) => edge.kind === 'press' && edge.source !== 'touch')
+      )
+        touch.usePeripheral();
       const controlFrame = {
         courtTarget: cursorProjection.project(inputFrame.cursor, director.camera),
         ...inputFrame,

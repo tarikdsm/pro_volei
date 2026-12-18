@@ -1,9 +1,11 @@
 import { expect, test } from '@playwright/test';
 import {
+  waitForSpikeCue,
   collectBrowserProblems,
   expectNoBrowserProblems,
   readActionSnapshot,
   readCameraFrame,
+  waitForRecipient,
 } from './gameHarness';
 
 test('treino contínuo mostra o destino, aproxima por trás e registra a cortada', async ({
@@ -20,7 +22,7 @@ test('treino contínuo mostra o destino, aproxima por trás e registra a cortada
   await expect(guide).toHaveClass(/focus/, { timeout: 20_000 });
   await page.keyboard.up('ArrowLeft');
   await page.keyboard.down('ArrowRight');
-  await guide.locator('.timing.now').waitFor({ timeout: 20_000 });
+  await waitForSpikeCue(page);
   await page.keyboard.down('Space');
   await expect(guide.locator('.timing')).toHaveClass(/power/);
   await expect(guide.locator('.wall')).toHaveAttribute('d', /^M/);
@@ -42,20 +44,9 @@ test('o direcional sozinho troca a levantadora e escolhe a atacante, sem interro
   const errors = collectBrowserProblems(page);
   await page.goto('/?debug=1&tier=0&seed=10');
   await page.getByRole('button', { name: 'JOGAR', exact: true }).click();
-  const waitForName = (phase: string, name: string) =>
-    page.waitForFunction(
-      ({ phase, name }) => {
-        const label = document.querySelector<HTMLElement>(
-          `#play-guide[data-phase="${phase}"]:not([hidden]) .recipient:not([hidden])`,
-        );
-        return label?.textContent?.includes(name);
-      },
-      { phase, name },
-      { timeout: 20_000 },
-    );
-  await waitForName('receive', 'TAINÁ');
+  await waitForRecipient(page, 'receive', 'TAINÁ');
   await page.keyboard.down('ArrowLeft');
-  await waitForName('receive', 'ISABELA');
+  await waitForRecipient(page, 'receive', 'ISABELA');
   await page.keyboard.up('ArrowLeft');
   const athlete = () =>
     page.evaluate(() => {
@@ -63,10 +54,10 @@ test('o direcional sozinho troca a levantadora e escolhe a atacante, sem interro
         .__match;
       return match.view.guidance().athlete;
     });
-  await waitForName('set', '');
+  await waitForRecipient(page, 'set', '');
   expect(await athlete()).toBe(2);
   await page.keyboard.down('ArrowRight');
-  await waitForName('set', 'TAINÁ');
+  await waitForRecipient(page, 'set', 'TAINÁ');
   await page.keyboard.up('ArrowRight');
   await page.locator('#play-guide[data-phase="attack"]').waitFor({ timeout: 20_000 });
   expect(await athlete()).toBe(5);
@@ -81,7 +72,7 @@ test('a paralela livre destaca a atacante depois que a bola cai', async ({ page 
   await page.keyboard.down('ArrowLeft');
   const guide = page.locator('#play-guide');
   await expect(guide.locator('.recipient')).toContainText('MARINA', { timeout: 20000 });
-  await page.locator('#play-guide.focus .timing.now').waitFor({ timeout: 20000 });
+  await waitForSpikeCue(page);
   await page.keyboard.down('Space');
   await expect(guide).toHaveAttribute('data-risk', 'open');
   await expect(page.locator('#shot-speed')).toContainText('ATAQUE');

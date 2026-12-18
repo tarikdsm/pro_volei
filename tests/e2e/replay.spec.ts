@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import type { Match } from '../../src/game/Match';
 import {
+  waitForSpikeCue,
   collectBrowserProblems,
   expectNoBrowserProblems,
   readSimulationClock,
@@ -32,7 +33,7 @@ test('a revisão pausa na batida, aceita busca e troca de ângulo sem mover a pa
   await page.goto('/?debug=1&tier=0&seed=13');
   await page.locator('#btn-practice').click();
   await page.keyboard.down('ArrowLeft');
-  await page.locator('#play-guide.focus .timing.now').waitFor({ timeout: 20000 });
+  await waitForSpikeCue(page);
   await page.keyboard.up('ArrowLeft');
   await page.keyboard.down('Space');
   await expect(page.locator('#shot-speed')).toContainText('ATAQUE');

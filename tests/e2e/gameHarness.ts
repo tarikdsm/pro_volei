@@ -279,3 +279,25 @@ export async function exerciseServeControls(page: Page): Promise<void> {
 
   await page.waitForTimeout(1_000);
 }
+
+// A janela de recepção pode ser menor que o intervalo de polling de um locator.
+export function waitForRecipient(page: Page, phase: 'receive' | 'set', name: string) {
+  return page.waitForFunction(
+    ({ phase, name }) => {
+      const label = document.querySelector<HTMLElement>(
+        `#play-guide[data-phase="${phase}"]:not([hidden]) .recipient:not([hidden])`,
+      );
+      return label?.textContent?.includes(name);
+    },
+    { phase, name },
+    { timeout: 20_000 },
+  );
+}
+
+export async function waitForSpikeCue(page: Page) {
+  await page.waitForFunction(
+    () => Boolean(document.querySelector('#play-guide.focus[data-phase="attack"] .timing.now')),
+    undefined,
+    { timeout: 20000 },
+  );
+}

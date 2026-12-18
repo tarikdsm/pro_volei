@@ -23,6 +23,8 @@ export class HUD {
   private bannerTimer = 0;
   private speedTimer = 0;
   private speedEl: HTMLElement;
+  private readonly audioButton: HTMLButtonElement;
+  private lockedSeconds = 0;
   private hintState: HintState = { text: '', remaining: 0 };
   private captionState: HintState = { text: '', remaining: 0 };
 
@@ -30,6 +32,7 @@ export class HUD {
     this.root = document.createElement('div');
     this.root.id = 'hud';
     this.root.innerHTML = `
+      <button id="unlock-audio" hidden title="Clique, toque ou pressione uma tecla para ouvir a partida">Ativar som</button>
       <div id="shot-speed" hidden><span></span><strong></strong> km/h</div>
       <div id="fps" aria-hidden="true"></div>
       <div id="scoreboard">
@@ -57,6 +60,14 @@ export class HUD {
     this.fpsEl = this.root.querySelector('#fps')!;
     this.speedEl = this.root.querySelector('#shot-speed')!;
     this.fpsEl.hidden = !showFps;
+    this.audioButton = this.root.querySelector('#unlock-audio')!;
+  }
+
+  /** Só mostra o desbloqueio após a latência normal de inicialização do dispositivo. */
+  audioPrompt(dt: number, locked: boolean): void {
+    this.lockedSeconds = locked ? this.lockedSeconds + dt : 0;
+    const hidden = this.lockedSeconds < 0.5;
+    if (this.audioButton.hidden !== hidden) this.audioButton.hidden = hidden;
   }
 
   show(visible: boolean): void {

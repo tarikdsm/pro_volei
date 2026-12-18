@@ -146,7 +146,7 @@ export class AudioEngine {
   }
 
   replayImpact(side: number, speed: number): void {
-    if (!this.ctx || !this.enabled || this.scene !== 'replay') return;
+    if (!this.ctx || this.suspended || !this.enabled || this.scene !== 'replay') return;
     this.foley?.play(
       'spike',
       this.reviewGain,
@@ -163,6 +163,16 @@ export class AudioEngine {
 
   setCaptionSink(sink: AudioCaptionSink | null): void {
     this.captionSink = sink;
+  }
+
+  /** Em tempo real, o relógio suspenso não deve acumular uma fila de golpes.
+   * Um contexto offline, por outro lado, é programado antes de iniciar o render. */
+  private get suspended(): boolean {
+    return this.ctx?.state === 'suspended' && !('startRendering' in this.ctx);
+  }
+
+  get needsGesture(): boolean {
+    return this.enabled && this.settings.master > 0 && this.suspended;
   }
 
   resume(): void {
@@ -198,7 +208,7 @@ export class AudioEngine {
     pan = 0,
     channel: MixerChannel = 'effects',
   ): void {
-    if (!this.ctx || !this.enabled) return;
+    if (!this.ctx || this.suspended || !this.enabled) return;
     const ctx = this.ctx;
     const src = ctx.createBufferSource();
     src.buffer = this.noiseBuf;
@@ -227,7 +237,7 @@ export class AudioEngine {
     channel: MixerChannel = 'effects',
     pan = 0,
   ): void {
-    if (!this.ctx || !this.enabled) return;
+    if (!this.ctx || this.suspended || !this.enabled) return;
     const ctx = this.ctx;
     const osc = ctx.createOscillator();
     osc.type = type;
@@ -262,7 +272,7 @@ export class AudioEngine {
   }
 
   private effect(kind: CourtSound, gain: number, pan: number, speed = 1, delay = 0): void {
-    if (!this.ctx || !this.enabled) return;
+    if (!this.ctx || this.suspended || !this.enabled) return;
     this.foley?.play(kind, this.effectsGain, gain, pan, this.ctx.currentTime + delay, speed);
   }
 
@@ -343,7 +353,7 @@ export class AudioEngine {
 
   cheer(big = false): void {
     this.caption('Torcida', big ? 1300 : 900);
-    if (!this.ctx || !this.enabled) return;
+    if (!this.ctx || this.suspended || !this.enabled) return;
     const count = big ? 5 : 3;
     const times = scheduleSequence(
       this.ctx.currentTime,
@@ -378,7 +388,7 @@ export class AudioEngine {
   }
 
   private scheduleApplause(dur: number): void {
-    if (!this.ctx || !this.enabled) return;
+    if (!this.ctx || this.suspended || !this.enabled) return;
     const count = Math.floor(dur * 26);
     const times = scheduleSequence(
       this.ctx.currentTime,
@@ -398,7 +408,7 @@ export class AudioEngine {
 
   scoreJingle(home: boolean): void {
     this.caption(home ? 'Ponto do seu time' : 'Ponto da CPU');
-    if (!this.ctx || !this.enabled) return;
+    if (!this.ctx || this.suspended || !this.enabled) return;
     const notes = home ? [440, 554.37, 659.25, 880] : [369.99, 293.66];
     const bass = home ? 110 : 146.83;
     this.tone(bass, 0.54, 0.17, 'sine', bass * 0.98, this.ctx.currentTime, 'music');
@@ -422,7 +432,7 @@ export class AudioEngine {
 
   victoryFanfare(): void {
     this.caption('Vitória', 1800);
-    if (!this.ctx || !this.enabled) return;
+    if (!this.ctx || this.suspended || !this.enabled) return;
     const notes = [440, 554.37, 659.25, 880, 739.99, 659.25, 1108.73, 880];
     [110, 164.81, 220].forEach((root, index) =>
       this.tone(

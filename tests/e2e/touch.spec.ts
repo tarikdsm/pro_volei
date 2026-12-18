@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import {
+  waitForSpikeCue,
   collectBrowserProblems,
   expectNoBrowserProblems,
   forceActionServeScenario,
@@ -306,7 +307,7 @@ test('pausa na horizontal volta à capa e permite treinar uma cortada com dois d
     type: 'touchMove',
     touchPoints: [{ ...stick, x: 750 }],
   });
-  await page.waitForSelector('#play-guide .timing.now');
+  await waitForSpikeCue(page);
   await cdp.send('Input.dispatchTouchEvent', {
     type: 'touchStart',
     touchPoints: [{ ...stick, x: 750 }, action],
