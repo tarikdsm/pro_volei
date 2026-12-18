@@ -48,6 +48,24 @@ function simulate(renderHz: number) {
 }
 
 describe('FixedStepRunner + InputHub', () => {
+  it.each([50, 1_245_000])(
+    'aceita uma borda no exato fim de um frame de 3 ticks após %i ms',
+    (start) => {
+      const runner = new FixedStepRunner();
+      const input = new InputHub();
+      runner.advance(start, { onTick: () => {} });
+      const now = start + 50;
+      const frame = runner.advance(now, {
+        onTick: (ticket) => input.consumeUntil(ticket.inputThroughMs),
+      });
+      // Um botão pressionado no mesmo instante do rAF pertence ao próximo tick.
+      input.setAction('gamepad', true, now);
+      expect(frame.inputThroughMs).toBeLessThanOrEqual(now);
+      expect(frame.steps).toBe(3);
+      expect(input.consumeUntil(now).actionEdges).toMatchObject([{ kind: 'press', atMs: now }]);
+    },
+  );
+
   it('produz o mesmo estado e ticks de ação renderizando a 30, 60 ou 120 Hz', () => {
     const at30 = simulate(30);
     const at60 = simulate(60);

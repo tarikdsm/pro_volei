@@ -118,7 +118,9 @@ export class FixedStepRunner {
 
       this.accumulatorSeconds += realChunk * this.slowMotion.scale;
       this.slowMotion.advanceActiveReal(realChunk);
-      cursorMs += realChunk * 1000;
+      // A soma dos segmentos arredonda em ponto flutuante. Nunca leia além do
+      // horário do rAF: uma borda com o mesmo timestamp ainda pode chegar.
+      cursorMs = Math.min(nowMs, cursorMs + realChunk * 1000);
       remainingRealSeconds -= realChunk;
 
       if (this.accumulatorSeconds + EPSILON_SECONDS < this.dt) continue;
