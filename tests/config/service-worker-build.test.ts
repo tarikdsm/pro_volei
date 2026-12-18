@@ -1,7 +1,32 @@
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { createServiceWorkerSource, normalizePrecacheAssets } from '../../build/serviceWorker';
+import {
+  createServiceWorkerSource,
+  normalizePrecacheAssets,
+  writeServiceWorker,
+} from '../../build/serviceWorker';
 
 describe('service worker de release', () => {
+  it('repetir a geração no mesmo diretório preserva a versão até mudar um asset', async () => {
+    const dist = await mkdtemp(join(tmpdir(), 'pro-volei-worker-'));
+    const generate = async () => {
+      await writeServiceWorker('3.0.0', dist);
+      return readFile(join(dist, 'sw.js'), 'utf8');
+    };
+    try {
+      await writeFile(join(dist, 'index.html'), '<main></main>');
+      const first = await generate();
+      expect(first).not.toContain('./sw.js');
+      expect(await generate()).toBe(first);
+      await writeFile(join(dist, 'index.html'), '<main>Pró Volei</main>');
+      expect(await generate()).not.toBe(first);
+    } finally {
+      await rm(dist, { recursive: true, force: true });
+    }
+  });
+
   it('normaliza caminhos, inclui o shell e ordena a lista de precache', () => {
     expect(normalizePrecacheAssets(['assets/z.js', 'index.html', 'assets/a.css'])).toEqual([
       './',

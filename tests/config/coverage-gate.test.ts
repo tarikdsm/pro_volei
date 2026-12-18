@@ -15,7 +15,8 @@ describe('gate de cobertura', () => {
     };
     const config = read('vitest.config.ts');
 
-    expect(pkg.devDependencies?.['@vitest/coverage-v8']).toBe('^4.1.10');
+    expect(pkg.devDependencies?.vitest).toBe('^4.1.12');
+    expect(pkg.devDependencies?.['@vitest/coverage-v8']).toBe(pkg.devDependencies?.vitest);
     expect(pkg.scripts?.['test:coverage']).toBe('vitest run --coverage');
     expect(pkg.scripts?.check).toContain('npm run test:coverage');
     expect(config).toContain("provider: 'v8'");

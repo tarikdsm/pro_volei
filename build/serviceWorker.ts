@@ -71,23 +71,31 @@ self.addEventListener('fetch', (event) => {
 }
 
 export function serviceWorkerPlugin(version: string): Plugin {
+  let dist: string;
   return {
     name: 'pro-volei-service-worker',
     apply: 'build',
     enforce: 'post',
+    configResolved(config) {
+      dist = resolve(config.root, config.build.outDir);
+    },
     async closeBundle() {
-      const dist = resolve('dist');
-      const files = await listFiles(dist);
-      const hash = createHash('sha256');
-      for (const file of files) {
-        hash.update(file);
-        hash.update(await readFile(join(dist, ...file.split('/'))));
-      }
-      const digest = hash.digest('hex').slice(0, 12);
-      const precache = normalizePrecacheAssets(files.filter((file) => file !== 'sw.js'));
-      await writeFile(join(dist, 'sw.js'), createServiceWorkerSource(version, digest, precache));
+      await writeServiceWorker(version, dist);
     },
   };
+}
+
+export async function writeServiceWorker(version: string, dist: string): Promise<void> {
+  // O próprio worker não entra na assinatura, mesmo em um build incremental.
+  const files = (await listFiles(dist)).filter((file) => file !== 'sw.js');
+  const hash = createHash('sha256');
+  for (const file of files) {
+    hash.update(file);
+    hash.update(await readFile(join(dist, ...file.split('/'))));
+  }
+  const digest = hash.digest('hex').slice(0, 12);
+  const precache = normalizePrecacheAssets(files);
+  await writeFile(join(dist, 'sw.js'), createServiceWorkerSource(version, digest, precache));
 }
 
 async function listFiles(root: string, current = root): Promise<string[]> {

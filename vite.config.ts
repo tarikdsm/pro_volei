@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { defineConfig } from 'vite';
-import packageJson from './package.json';
-import { serviceWorkerPlugin } from './build/serviceWorker';
-import { normalizeReleaseMetadata } from './src/platform/ReleaseMetadata';
+import packageJson from './package.json' with { type: 'json' };
+import { serviceWorkerPlugin } from './build/serviceWorker.ts';
+import { normalizeReleaseMetadata } from './src/platform/ReleaseMetadata.ts';
 
 function resolveBuildSha(): string {
   if (process.env.GITHUB_SHA) return process.env.GITHUB_SHA;
