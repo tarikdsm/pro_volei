@@ -4,11 +4,23 @@ Todas as mudanças notáveis do Pró Volei. Formato baseado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versionamento
 [SemVer](https://semver.org/lang/pt-BR/).
 
-## [Não lançado]
+## [3.0.0] — 2026-12-18
 
 ### Adicionado
 
-- Chip de FPS discreto no canto superior esquerdo do HUD (medidor puro `FpsMeter`, janela de 0,5 s).
+- Câmera atrás da equipe, indicação da destinatária em tempo real e escolha pelo direcional
+  na recepção e no levantamento. Ataque pelo meio a partir do fundo quando a levantadora está na rede.
+- Mouse com projeção na quadra, controles padrão Gamepad API (DualSense e Xbox), vibração
+  opcional, pausa no toque e guia de comandos acessível pelo título e pela pausa.
+- Preparação da cortada em câmera lenta, indicação das mãos do bloqueio, potência, largada,
+  colocada, ataque explorando os dedos e velocidade da bola em km/h.
+- Treino até cinco com reposição, aproveitamento e mapa de cada ataque. Replay com três
+  câmeras, três velocidades, barra de tempo e acesso direto ao contato.
+- Arena com nova iluminação, arquibancada, foco em profundidade, reflexos e torcida articulada.
+  Novos rostos, expressões, uniformes, mãos, tênis, esqueleto interpolado e poses de contato.
+- Trilha original *Virada*, passos, derrapagens, diferentes timbres de bola, espaço estéreo,
+  reverberação, transições de torcida e som do golpe no replay.
+- Tela inicial e placar redesenhados. Medidor de FPS disponível com `?fps`.
 - Rastreio da bola pela cabeça das atletas, com clamp anatômico e retorno suave ao neutro.
 - Saque por baixo visual quando a carga do medidor humano é baixa e aterrissagem de absorção após
   cortada/bloqueio — apenas apresentação: trajetória e resultado do saque continuam decididos por
@@ -19,16 +31,26 @@ Todas as mudanças notáveis do Pró Volei. Formato baseado em
 
 ### Modificado
 
+- A física da cortada usa o mesmo cálculo para a mira e a trajetória, com rotação para a frente.
+  O salto segue uma curva analítica até nos passos com contato. A fita desvia a bola e oscila.
+- A defesa antecipa a trajetória, compromete o bloqueio antes da escolha final e deixa passar
+  bolas claramente fora. A dificuldade mantém a mesma física.
+- Replay e mapa carregam sob demanda. A PWA armazena todas as dependências localmente.
+  O formato de save permanece compatível com a versão 2.0.
+- Dependências de desenvolvimento atualizadas e cache identificado pelo conteúdo do build.
 - Renderer usa `powerPreference: 'high-performance'`.
 - QualityManager baixa o tier quando o p95 fica pior que ~55 fps (alvo 60 fps sempre).
 - Torcida animada inteiramente em vertex shader (custo de CPU por frame O(1)), com corpo em cor de
   camisa e cabeça em tom de pele próprio; segmentos de geometria enxutos para caber no orçamento
-  §10.2 de triângulos no tier móvel padrão (~229 mil).
-- Poses de jogada (manchete, toque, cortada, bloqueio, saque) com anticipação, overshoot e
-  follow-through.
+  §10.2 de triângulos no tier móvel padrão (~230 mil).
+- Poses de jogada (manchete, toque, cortada, bloqueio, saque) com preparação, contato e
+  finalização do gesto.
 
 ### Corrigido
 
+- Comandos no fim de um quadro longo deixam de se perder por arredondamento do relógio.
+- O saque que morre na rede dá ponto à recepção. O gesto da árbitra no replay segue
+  o instante original do apito.
 - Sombra usa `PCFShadowMap`: `PCFSoftShadowMap` foi descontinuado no three r185 (caía em PCF e
   emitia warning no console).
 

@@ -1,6 +1,6 @@
 {
   "name": "pro-volei",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "Pró Volei — jogo de vôlei 3D no browser, humano vs computador",
   "type": "module",
   "scripts": {

@@ -4,8 +4,24 @@ Do protótipo jogável ao produto profissional. Ordenado por dependência, não 
 Escopo fixado: **single-player vs CPU** (sem multiplayer/online); publicar em **Web, Desktop/Steam
 e Mobile** a partir do mesmo código web.
 
-Versão do código: **2.0.0**, com as **Fases 1–7 concluídas** e o artefato final identificado por
-SemVer e SHA. A promoção pública usa `main`, CI/Pages e a tag do mesmo commit.
+## Marco atual — Web 3.0.0
+
+A versão 3.0 coloca a câmera atrás da equipe. O jogador aponta para a colega em movimento
+e decide o destino da cortada no ar. A [lista completa](../CHANGELOG.md) inclui os controles,
+o treino, o replay, a nova arena, a física e o áudio.
+
+- [x] Passe direto, levantamento e ataque de fundo, bloqueio com leitura de ângulo e desvio.
+- [x] Teclado, mouse, controles Gamepad API, toque multidedos, menu e guia de comandos.
+- [x] Treino com mapa de ataque, replay em três câmeras e movimento reduzido.
+- [x] Atletas remodeladas, iluminação, trilha original e efeitos com posicionamento estéreo.
+- [x] Atualização do cache offline preservando preferências, Copa, estatísticas e recompensas.
+- [ ] Medir o jogo em aparelhos físicos Android e iPhone e validar DualSense e Xbox por USB e Bluetooth.
+
+A publicação web usa `main`, CI/Pages e a tag `v3.0.0` no mesmo SHA. O identificador fica em
+**OPÇÕES**. Os pacotes nativos de desktop e celular seguem no plano de distribuição.
+
+## Histórico da versão 2.0
+
 **Design 2.0 aprovado**, documentado em
 [`2026-07-12-pro-volei-2-0-design.md`](superpowers/specs/2026-07-12-pro-volei-2-0-design.md).
 Em 19/07/2026 o proprietário autorizou explicitamente a conclusão das Fases 5–7 e do release
@@ -190,7 +206,7 @@ permanece explicitamente registrada como gate humano externo.
   225 kB gzip). Física intocada — baterias §4.3/§3.2 verdes. Medição em device físico segue como
   gate humano externo.
 
-### Marco atual — Release 2.0.0
+### Release 2.0.0
 
 - **Entregue:** Fases 1A–1D, 2A–2E, 3A–3D, 4A–4E, 5A–5E, 6A–6D e 7A–7D.
 - **Promoção:** `main` protegida contra force-push/deleção, CI/Pages, tag `v2.0.0` e smoke público

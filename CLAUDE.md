@@ -5,17 +5,17 @@ Contexto do projeto para o Claude Code. Leia antes de mexer no código.
 ## O que é
 
 **Pró Volei** — jogo de vôlei 3D no browser, **humano vs CPU**, 6×6, quadra oficial.
-Roda 100% offline. A v2.0 usa geometria procedural, texturas em canvas e áudio sintetizado e
-também pode receber assets locais otimizados e versionados.
+Roda offline após a instalação da PWA. A versão 3.0 combina personagens procedurais,
+materiais GLSL, imagens locais, áudio sintetizado e trilha própria em estéreo.
 
 - **Alvos de publicação:** Web (atual) → Desktop/Steam (Tauri) → Mobile (Capacitor). Mesmo
   código web em todos; wrappers nativos entram depois. Ver [docs/ROADMAP.md](docs/ROADMAP.md).
 - **Multiplayer:** fora de escopo — foco em single-player vs CPU. Não introduzir backend/netcode.
-- **Marco atual:** Fases 1–7 concluídas e artefato 2.0.0 identificado por SemVer/SHA (IA coletiva,
-  formato 11·11·7, atleta rigada, elenco, arena premium, quality tiers, mobile, mixer/haptics,
-  PWA offline, save, Copa, cosméticos, acessibilidade e recuperação de plataforma). Promoção
-  pública usa `main`, CI/Pages e tag no mesmo commit; medição em Android/iPhone físicos continua
-  registrada como gate humano externo. Estado canônico em [docs/ROADMAP.md](docs/ROADMAP.md).
+- **Marco atual:** 3.0.0. Câmera por trás da equipe, passe e levantamento pelo direcional,
+  cortada em câmera lenta, treino com mapa, replay e quatro formas de controle. Preserva
+  Copa, formatos, progressão e preferências da série 2. A publicação web usa `main`,
+  CI/Pages e tag no mesmo commit. Aferições em Android, iPhone e controles físicos ficam
+  registradas separadamente da emulação. Ver [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Stack
 
@@ -26,7 +26,7 @@ também pode receber assets locais otimizados e versionados.
 | Build/dev | Vite 8 |
 | Testes | Vitest 4 (ambiente Node p/ lógica pura) |
 | Lint/format | ESLint 10 (flat config) + Prettier 3 |
-| Áudio | Web Audio API (procedural) |
+| Áudio | Web Audio API (efeitos, convolução e música local) |
 | Física | Solvers balísticos analíticos próprios (arcade-sim) |
 
 ## Comandos
@@ -44,6 +44,8 @@ npm run test:coverage # testes + cobertura V8 de todo src
 npm run workflow:check # valida sintaxe/schema do GitHub Actions
 npm run test:e2e:smoke:prod # smoke Chromium do dist servido por vite preview
 npm run test:e2e:offline # instalação limpa, reload offline e partida completa no dist
+npm run test:e2e      # suíte no Chromium e no perfil móvel
+npm run test:e2e:matrix # Chromium, Firefox, WebKit, Android e iPhone emulados
 npm run check        # workflow + typecheck + lint + format:check + cobertura
 ```
 
@@ -70,19 +72,20 @@ Detalhes completos em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 src/
 ├── main.ts        bootstrap, renderer, loop fixo 60 Hz, slow-motion, injeta Hooks no Match
 ├── core/          constants, math3d (solvers balísticos), Input, AudioEngine
-├── world/         Court, Arena, Crowd (~1500 instanciados), Referee
-├── entities/      rig/ (atleta 2.0 com esqueleto — padrão), PlayerCharacter (contratos + legado), Ball
-├── systems/       CameraDirector (broadcast), Effects (partículas/confete)
+├── world/         Court, Arena, Stadium, Crowd instanciada, Referee
+├── entities/      rig/ (atleta com esqueleto e poses interpoladas — padrão), PlayerCharacter (contratos + legado), Ball
+├── systems/       CameraDirector (traseira e destaques), Effects (partículas/confete)
 ├── game/          Team (rodízio) e Match (máquina de estados do rally + regras + IA)
-└── ui/            HUD, Menu, TouchControls (celular)
+└── ui/            HUD, Menu, PlayGuide, TouchControls, ReplayViewer, AttackMap
 ```
 
 - `Match` fala com UI/áudio/efeitos por uma interface `Hooks` injetada em `main.ts`
   (não acesse o DOM direto de dentro de `game/`). Mantenha essa fronteira.
-- **Input 2.0:** teclado e touch escrevem em `core/input/InputHub`; `main.ts` converte o
+- **Input 3.0:** teclado, mouse, gamepad e touch escrevem em `core/input/InputHub`; `main.ts` converte o
   `InputFrame` relativo à tela/câmera para `game/control/ControlFrame`. Código em `game/` não deve
-  consultar teclas, DOM, `KeyboardEvent`, `Input` concreto ou `CameraDirector`. Gameplay no PC usa
-  somente setas + Espaço; Escape continua comando de aplicação.
+  consultar teclas, DOM, `KeyboardEvent`, `Input` concreto ou `CameraDirector`. O teclado usa setas + Espaço.
+  Escape continua comando de aplicação. Outros dispositivos compartilham direção e ação.
+  A projeção do cursor é feita antes da simulação. Passe e levantamento não pausam o jogo.
 - **Simulação 2.0:** regras, bola e atletas avançam somente em ticks fixos de `1/60 s` via
   `core/time/FixedStepRunner`. `game/simulation/MatchTimeline` segmenta contatos/rede/antena/chão
   no instante analítico; `Match.present(alpha)` interpola apenas transforms visuais uma vez por rAF.
@@ -90,7 +93,7 @@ src/
   cinemático, com vantagem de 15%, máximo de duas trocas e lock nos 350 ms finais.
   `HumanAutoControl` aplica assistência de rota de no máximo 0,65 m; nunca use `warp` para salvar
   contato nem reintroduza aproximação humana automática até a bola.
-- **Ação humana 2.0:** `ActionButtonMachine` mede tap/hold/buffer somente em ticks fixos;
+- **Ação humana 3.0:** `ActionButtonMachine` mede tap/hold/buffer somente em ticks fixos;
   `ActionControl` resolve a intenção semântica e a mantém até o contato. `planId` é o token do
   rally; saque usa token negativo monotônico. Toda técnica passa por `ActionIntent`; não volte a
   interpretar edges diretamente por modo nem medir carga com `dt`/tempo de DOM.
