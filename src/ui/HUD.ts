@@ -24,10 +24,7 @@ export class HUD {
   private hintState: HintState = { text: '', remaining: 0 };
   private captionState: HintState = { text: '', remaining: 0 };
 
-  constructor(
-    parent: HTMLElement,
-    private touchMode = false,
-  ) {
+  constructor(parent: HTMLElement, showFps = false) {
     this.root = document.createElement('div');
     this.root.id = 'hud';
     this.root.innerHTML = `
@@ -57,6 +54,7 @@ export class HUD {
     this.zonesEl = this.root.querySelector('#zones')!;
     this.fpsEl = this.root.querySelector('#fps')!;
     this.speedEl = this.root.querySelector('#shot-speed')!;
+    this.fpsEl.hidden = !showFps;
   }
 
   show(visible: boolean): void {
@@ -64,6 +62,7 @@ export class HUD {
   }
 
   showSpeed(kind: 'serve' | 'spike', speed: number): void {
+    this.hint('');
     this.speedEl.querySelector('span')!.textContent = kind === 'serve' ? 'SAQUE' : 'ATAQUE';
     this.speedEl.querySelector('strong')!.textContent = String(Math.round(speed * 3.6));
     this.speedEl.hidden = false;
@@ -76,7 +75,7 @@ export class HUD {
 
   /** Chip discreto de FPS (canto superior esquerdo). null = janela ainda aberta, mantém o texto. */
   setFps(fps: number | null): void {
-    if (fps === null) return;
+    if (fps === null || this.fpsEl.hidden) return;
     const text = `${fps} FPS`;
     if (text === this.lastFpsText) return;
     this.lastFpsText = text;
@@ -112,17 +111,6 @@ export class HUD {
   }
 
   hint(text: string): void {
-    if (this.touchMode && text) {
-      // traduz as dicas de teclado para os controles de toque
-      text = text
-        .replace(/setas/gi, 'direcional')
-        .replace('SEGURE ESPAÇO', 'SEGURE 🏐')
-        .replace('ESPAÇO pula', '🏐 pula')
-        .replace('ESPAÇO no momento do toque', '🏐 no momento do toque')
-        .replace('ESPAÇO pula!', '🏐 pula!')
-        .replace('ESPAÇO', '🏐')
-        .replace('A/D desliza na rede', 'direcional desliza na rede');
-    }
     this.hintState = reduceHint(this.hintState, { type: 'show', text, seconds: 2.5 });
     this.renderHint();
   }

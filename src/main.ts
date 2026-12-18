@@ -216,7 +216,7 @@ const pad = new GamepadInput(input, (command) => {
 });
 window.addEventListener('blur', () => pad.reset());
 const feedback = new PresentationFeedback([effects, audio, haptics, pad]);
-const hud = new HUD(app, isTouch);
+const hud = new HUD(app, new URLSearchParams(location.search).has('fps'));
 const guide = new PlayGuide(document.getElementById('hud')!, director.camera);
 audio.setCaptionSink(({ text, durationMs }) => hud.caption(text, durationMs));
 hud.setScale(initialSave.preferences.hudScale);

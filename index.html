@@ -20,6 +20,7 @@
         z-index: 100;
         display: grid;
         place-items: center;
+        align-content: center;
         background: #071522;
         color: #f7fbff;
         font:
@@ -30,14 +31,14 @@
       #loading-shell span {
         display: block;
         margin-top: 12px;
-        color: #69e1d1;
+        color: #ffcf2d;
         text-align: center;
       }
     </style>
   </head>
   <body>
     <div id="loading-shell" role="status" aria-live="polite">
-      🏐<span>PREPARANDO A QUADRA</span>
+      <img src="./icons/icon.svg" alt="" width="84" height="84" /><span>PREPARANDO A QUADRA</span>
     </div>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>

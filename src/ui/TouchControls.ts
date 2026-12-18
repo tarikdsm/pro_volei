@@ -34,7 +34,10 @@ export class TouchControls {
     this.root = document.createElement('div');
     this.root.id = 'touch-controls';
     this.root.innerHTML = `
-      <div id="tc-action-zone"><div id="tc-action" aria-hidden="true">🏐</div></div>
+      <div id="tc-action-zone"><div id="tc-action" aria-hidden="true"><svg viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="46"/>
+          ${[0, 120, 240].map((angle) => `<path transform="rotate(${angle} 50 50)" d="M50 50Q64 29 50 4M68 68Q83 33 69 8"/>`).join('')}
+        </svg></div></div>
       <div id="tc-move-zone"><div id="tc-stick" aria-hidden="true"><div id="tc-knob"></div></div></div>
     `;
     parent.appendChild(this.root);

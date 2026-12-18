@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { readdirSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
 import { collectBrowserProblems, expectNoBrowserProblems } from './gameHarness';
 
 async function runCurrentCpuMatch(page: import('@playwright/test').Page) {
@@ -74,7 +76,12 @@ test('cache limpo instala e completa uma partida rápida após reload offline', 
     contentType: 'application/json',
   });
   expect(cacheSnapshot).toHaveLength(1);
-  expect(cacheSnapshot[0]!.assets).toHaveLength(7);
+  const files = cacheSnapshot[0]!.assets.map((asset) => new URL(asset.url).pathname);
+  const built = readdirSync('dist', { recursive: true, withFileTypes: true })
+    .filter((e) => e.isFile() && e.name !== 'sw.js')
+    .map((e) => '/' + relative('dist', join(e.parentPath, e.name)).split(sep).join('/'));
+  expect(files.sort()).toEqual(['/', ...built].sort());
+  expect(files).toContain('/licenses/BarlowCondensed.txt');
   expect(cacheSnapshot[0]!.assets.every((asset) => asset.bytes > 0)).toBe(true);
 
   await page.reload();
@@ -85,6 +92,15 @@ test('cache limpo instala e completa uma partida rápida após reload offline', 
   await page.reload();
 
   await expect(page.locator('#menu')).toBeVisible();
+  expect(
+    await page.evaluate(async () => {
+      const image = new Image();
+      image.src = './assets/arena-title.webp';
+      await image.decode();
+      await document.fonts.ready;
+      return [image.naturalWidth, document.fonts.check('italic 900 42px "Barlow Condensed"')];
+    }),
+  ).toEqual([1672, true]);
   await expect(page.locator('canvas')).toBeVisible();
   await page.getByRole('button', { name: 'Rápida — 1 set de 15' }).click();
   await page.getByRole('button', { name: 'JOGAR' }).click();

@@ -1,0 +1,26 @@
+[
+  {
+    "file": "arena-title.webp",
+    "source": "Arte original do Pró Volei produzida com OpenAI ImageGen em 18/12/2026. Descrição em arena-title.prompt.txt. WebP 1672 × 941, FFmpeg libwebp qualidade 91, compressão 6.",
+    "rights": "Gerada para o projeto, sem referências externas",
+    "fallback": "Fundo azul profundo e degradê definidos em title.css",
+    "maxBytes": 262144,
+    "sha256": "84313ecaa6504ff708f5fbe3d0a4174eb1f4a14d2311b0f333816000a25ae00d"
+  },
+  {
+    "file": "barlow-condensed-latin-700-normal.woff2",
+    "source": "The Barlow Project Authors, @fontsource/barlow-condensed 5.3.1, files/barlow-condensed-latin-700-normal.woff2",
+    "rights": "SIL Open Font License 1.1, public/licenses/BarlowCondensed.txt",
+    "fallback": "Arial Narrow, system-ui, sans-serif",
+    "maxBytes": 24576,
+    "sha256": "3787a5a419171630e6890cfa47c4da067474d005cd0ff8dc11ec090fdc3ee2b8"
+  },
+  {
+    "file": "barlow-condensed-latin-900-italic.woff2",
+    "source": "The Barlow Project Authors, @fontsource/barlow-condensed 5.3.1, files/barlow-condensed-latin-900-italic.woff2",
+    "rights": "SIL Open Font License 1.1, public/licenses/BarlowCondensed.txt",
+    "fallback": "Arial Narrow, system-ui, sans-serif",
+    "maxBytes": 24576,
+    "sha256": "b58672f4b405724353d140e19cfead74fefc9004271e846d4884cd9b76f36dbf"
+  }
+]

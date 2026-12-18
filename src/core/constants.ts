@@ -359,7 +359,7 @@ export type SetScoringFormat = Omit<MatchFormat, 'name'>;
 
 export const MATCH_FORMATS: MatchFormat[] = [
   {
-    name: 'Oficial 2.0 — melhor de 3 (11·11·7)',
+    name: 'Oficial — melhor de 3 (11·11·7)',
     sets: 3,
     pointsPerSet: 11,
     decidingPoints: 7,

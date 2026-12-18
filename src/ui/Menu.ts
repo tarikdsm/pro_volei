@@ -5,6 +5,7 @@ import type { Preferences } from '../platform/save/SaveSchema';
 import type { AudioSettings } from '../core/audio/AudioSettings';
 import { RELEASE_METADATA } from '../platform/ReleaseMetadata';
 import type { PadCommand } from '../core/input/GamepadInput';
+import { matchChoices, titleScreen, controlGuide } from './TitleScreen';
 import { bindMenuFocusNavigation, navigatePad } from './MenuFocusNavigator';
 
 export type PreferencePatch = Partial<Omit<Preferences, 'audio'>> & {
@@ -86,45 +87,10 @@ export class Menu {
     this.clearCountdown();
     this.escapeAction = () => {};
     this.root.style.display = 'flex';
-    this.root.innerHTML = `
-      <div class="panel title-panel">
-        <h1 class="logo">🏐 PRÓ <span>VOLEI</span></h1>
-        <p class="tagline">6×6 · quadra oficial · você contra a máquina</p>
-        <div class="opt-group">
-          <label>DIFICULDADE</label>
-          <div class="opts" id="opt-diff">
-            ${DIFFICULTIES.map((d, i) => `<button data-i="${i}" class="${i === this.difficulty ? 'sel' : ''}">${d.name}</button>`).join('')}
-          </div>
-        </div>
-        <div class="opt-group">
-          <label>PARTIDA</label>
-          <div class="opts" id="opt-fmt">
-            ${MATCH_FORMATS.map((f, i) => `<button data-i="${i}" class="${i === this.format ? 'sel' : ''}">${f.name}</button>`).join('')}
-          </div>
-        </div>
-        <div class="menu-actions">
-          <button id="btn-start" class="big-btn">JOGAR</button>
-          <button id="btn-practice" class="big-btn practice-btn">TREINO</button>
-          <button id="btn-cup" class="big-btn cup-btn">COPA</button>
-          <button id="btn-cosmetics" class="big-btn cosmetics-btn">VISUAL</button>
-          <button id="btn-options" class="big-btn options-btn">OPÇÕES</button>
-        </div>
-        <div class="controls-help">
-          ${
-            this.touchMode
-              ? `
-          <div><b>🏐 botão</b> sacar / passar / pular / bloquear (segure para carregar o saque)</div>
-          <div><b>direcional</b> mover, mirar e escolher o ataque</div>
-          <div>📱 jogue na horizontal para a melhor experiência</div>
-          `
-              : `
-          <div><b>ESPAÇO</b> sacar / passar / pular / bloquear</div>
-          <div><b>SETAS</b> mover, mirar e escolher o ataque</div>
-          <div><b>ESC</b> pausa</div>
-          `
-          }
-        </div>
-      </div>`;
+    this.root.innerHTML = titleScreen(this.difficulty, this.format, this.touchMode);
+    this.root
+      .querySelector('#btn-controls')!
+      .addEventListener('click', () => this.showControls(() => this.showTitle()));
     this.bindOpts();
     this.root.querySelector('#btn-start')!.addEventListener('click', () => {
       this.hide();
@@ -231,7 +197,7 @@ export class Menu {
     this.root.innerHTML = `
       <div class="panel cup-panel">
         <h1 class="endtitle ${champion ? 'win' : ''}">${champion ? '🏆 CAMPEÃ DA COPA' : 'COPA PRÓ VOLEI'}</h1>
-        <p class="tagline">quatro confrontos · formato Oficial 2.0</p>
+        <p class="tagline">quatro confrontos · formato Oficial</p>
         <div class="cup-bracket">
           ${this.cupState.rounds
             .map(
@@ -262,22 +228,30 @@ export class Menu {
   }
 
   private bindOpts(): void {
-    this.root.querySelectorAll('#opt-diff button').forEach((b) => {
-      b.addEventListener('click', () => {
-        this.difficulty = validIndex(Number((b as HTMLElement).dataset.i), DIFFICULTIES.length, 1);
-        this.root.querySelectorAll('#opt-diff button').forEach((x) => x.classList.remove('sel'));
-        b.classList.add('sel');
-        this.onSelectionChange?.(this.difficulty, this.format);
-      });
-    });
-    this.root.querySelectorAll('#opt-fmt button').forEach((b) => {
-      b.addEventListener('click', () => {
-        this.format = validIndex(Number((b as HTMLElement).dataset.i), MATCH_FORMATS.length, 0);
-        this.root.querySelectorAll('#opt-fmt button').forEach((x) => x.classList.remove('sel'));
-        b.classList.add('sel');
-        this.onSelectionChange?.(this.difficulty, this.format);
-      });
-    });
+    for (const group of this.root.querySelectorAll('.opts')) {
+      const buttons = group.querySelectorAll<HTMLButtonElement>('button');
+      buttons.forEach((button) =>
+        button.addEventListener('click', () => {
+          const index = Number(button.dataset.i);
+          if (group.id === 'opt-diff') this.difficulty = validIndex(index, DIFFICULTIES.length, 1);
+          else this.format = validIndex(index, MATCH_FORMATS.length, 0);
+          buttons.forEach((item) => {
+            item.classList.toggle('sel', item === button);
+            item.setAttribute('aria-pressed', String(item === button));
+          });
+          this.onSelectionChange?.(this.difficulty, this.format);
+        }),
+      );
+    }
+  }
+
+  private showControls(back: () => void): void {
+    this.escapeAction = () => {
+      back();
+      this.restoreFocus('#btn-controls');
+    };
+    this.root.innerHTML = controlGuide();
+    this.root.querySelector('#btn-controls-back')!.addEventListener('click', this.escapeAction);
   }
 
   showOptions(
@@ -406,25 +380,18 @@ export class Menu {
       <div class="panel" id="portrait-break">
         <h2>↻ Gire o celular</h2>
         <p class="tagline">a partida continua na horizontal</p>
-        <div class="opt-group">
-          <label>DIFICULDADE</label>
-          <div class="opts" id="opt-diff">
-            ${DIFFICULTIES.map((d, i) => `<button data-i="${i}" class="${i === this.difficulty ? 'sel' : ''}">${d.name}</button>`).join('')}
-          </div>
-        </div>
-        <div class="opt-group">
-          <label>PARTIDA</label>
-          <div class="opts" id="opt-fmt">
-            ${MATCH_FORMATS.map((f, i) => `<button data-i="${i}" class="${i === this.format ? 'sel' : ''}">${f.name}</button>`).join('')}
-          </div>
-        </div>
+        ${matchChoices(this.difficulty, this.format)}
         <button id="btn-new" class="big-btn">NOVO JOGO</button>
         <button id="btn-practice-portrait" class="ghost-btn">TREINO</button>
         <button id="btn-visual-portrait" class="ghost-btn">VISUAL</button>
         <button id="btn-options-portrait" class="ghost-btn">OPÇÕES</button>
+        <button id="btn-controls" class="ghost-btn">COMANDOS</button>
         <button id="btn-quit-portrait" class="ghost-btn">SAIR</button>
       </div>`;
     this.bindOpts();
+    this.root
+      .querySelector('#btn-controls')!
+      .addEventListener('click', () => this.showControls(() => this.showPortraitBreak(mode)));
     this.root.querySelector('#btn-new')!.addEventListener('click', () => {
       this.hide();
       if (mode === 'practice') this.onPractice?.();
@@ -535,8 +502,12 @@ export class Menu {
         <h2>PAUSA</h2>
         <button id="btn-resume" class="big-btn">CONTINUAR</button>
         <button id="btn-options-pause" class="ghost-btn">OPÇÕES</button>
+        <button id="btn-controls" class="ghost-btn">COMANDOS</button>
         <button id="btn-quit" class="ghost-btn">SAIR PARA O MENU</button>
       </div>`;
+    this.root
+      .querySelector('#btn-controls')!
+      .addEventListener('click', () => this.showControls(() => this.showPause()));
     this.root.querySelector('#btn-resume')!.addEventListener('click', () => {
       this.hide();
       this.onResume?.();
