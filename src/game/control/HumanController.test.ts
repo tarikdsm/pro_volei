@@ -4,7 +4,7 @@ import { HumanController } from './HumanController';
 import { RallyState, type TouchPlan } from '../RallyState';
 import { TeamSide } from '../../core/constants';
 import type { MechanicsCtx } from '../mechanics/context';
-import type { Athlete, Team } from '../Team';
+import { type Athlete, Team } from '../Team';
 import type { ControlFrame } from './ControlFrame';
 import type { InputCancelReason } from '../../core/input/InputFrame';
 import { RandomHub } from '../../core/random';
@@ -148,6 +148,9 @@ function makeAthlete(x = 0, z = 0, index = 0) {
 function makeRoster(athletes: Athlete[], front = athletes.slice(-3)): Team {
   return {
     athletes,
+    side: TeamSide.HOME,
+    nearestTo: Team.prototype.nearestTo,
+    setterSpot: Team.prototype.setterSpot,
     frontRow: () => front,
     slotIndexOf: (athlete: Athlete) => athlete.index,
     basePositionOf: (athlete: Athlete) => ({ x: -6, z: athlete.index }),

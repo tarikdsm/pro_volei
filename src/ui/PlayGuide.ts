@@ -127,11 +127,13 @@ export class PlayGuide {
             ? 'LARGADA'
             : guide.technique === 'placed-shot'
               ? 'COLOCADA'
-              : risk === 'block'
-                ? 'DESVIE DO BLOQUEIO'
-                : risk === 'net'
-                  ? 'MIRE MAIS FUNDO'
-                  : 'CAMINHO LIVRE'
+              : risk === 'edge'
+                ? 'EXPLORE AS MÃOS'
+                : risk === 'block'
+                  ? 'DESVIE DO BLOQUEIO'
+                  : risk === 'net'
+                    ? 'MIRE MAIS FUNDO'
+                    : 'CAMINHO LIVRE'
         : mode === 'set'
           ? onTime
             ? 'TOQUE AGORA'
@@ -143,7 +145,9 @@ export class PlayGuide {
             : mode === 'freeball'
               ? 'DEVOLVA A BOLA'
               : guide.ready
-                ? 'DIRECIONE O PASSE'
+                ? onTime
+                  ? 'PASSE AGORA'
+                  : 'DIRECIONE O PASSE'
                 : 'RECEPÇÃO';
     setLabel(this.cue, label);
   }

@@ -76,7 +76,7 @@ export function controlGuide(): string {
       <li><b>Saque</b> Mire o círculo, segure a ação e solte na faixa verde.</li>
       <li><b>Passe</b> Corra até a marca. Quando aparecer a linha, aponte para a companheira e use a ação na chegada da bola.</li>
       <li><b>Levantamento</b> Escolha esquerda, meio ou direita e toque na marca verde.</li>
-      <li><b>Cortada</b> Segure a ação na faixa verde. No ar, desvie a mira das mãos marcadas. Um toque curto com direção coloca a bola. Sem direção, faz uma largada.</li>
+      <li><b>Cortada</b> Segure a ação na faixa verde. No ar, desvie das mãos marcadas. Na borda amarela, uma pancada pode desviar nos dedos e sair. Um toque curto com direção coloca a bola. Sem direção, faz uma largada.</li>
       <li><b>Bloqueio</b> Acompanhe a atacante junto à rede e segure a ação para fechar o ângulo.</li>
     </ol>
     <button id="btn-controls-back" class="big-btn">VOLTAR</button>

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import {
   BLOCK,
-  CONTACT,
+  BALL_RADIUS,
   COURT,
   GRAVITY,
   DIRECT_PLAY,
@@ -12,6 +12,8 @@ import {
   sideSign,
 } from '../../core/constants';
 import { ballisticDrive, clamp } from '../../core/math3d';
+import { AIRBORNE_WALL, blockerReaches, isGlance, glanceVelocity } from './blockRead';
+export { AIRBORNE_WALL, blockerReaches } from './blockRead';
 import { computeNetCrossing } from './net';
 import type { MechanicsCtx } from './context';
 import type { BlockPlan } from '../team/TeamTactics';
@@ -51,28 +53,6 @@ export function blockCrossing(pos: Vec3, vel: Vec3, gravity = GRAVITY): BlockCro
  */
 export function isBlockable(pos: Vec3, vel: Vec3, gravity = GRAVITY): boolean {
   return computeNetCrossing(pos, vel, gravity).kind === 'cross';
-}
-
-/** Sem margem para outro passo lateral quando a IA já se comprometeu com o salto. */
-export const AIRBORNE_WALL = {
-  lateral: DIRECT_PLAY.handSpan - BLOCK.zReach,
-  vertical: DIRECT_PLAY.handHeight - CONTACT.blockReach,
-} as const;
-
-/** O bloqueador (posição na rede + altura do pulo) alcança a bola no cruzamento? */
-export function blockerReaches(
-  blockerX: number,
-  blockerZ: number,
-  jumpY: number,
-  cross: BlockCrossing,
-  zReachBonus = 0,
-  heightBonus = 0,
-): boolean {
-  const nearNet = Math.abs(blockerX) < BLOCK.nearNetX;
-  const zDist = Math.abs(blockerZ - cross.z);
-  if (!nearNet || zDist > BLOCK.zReach + zReachBonus) return false;
-  const reach = CONTACT.blockReach + jumpY * BLOCK.jumpReachFactor + heightBonus;
-  return cross.y <= reach;
 }
 
 /** Proximidade [0..1] do bloqueador ao ponto de cruzamento (1 = em cima, 0 = no limite). */
@@ -190,6 +170,11 @@ export function resolveBlock(ctx: MechanicsCtx, attackSide: TeamSide): void {
     .slice()
     .sort((a, b) => b.proximity - a.proximity || a.blocker.index - b.blocker.index)[0].blocker;
 
+  // Registra o lado do contato antes de iniciar a nova trajetória.
+  const offset = cross.z - blocker.pos.z;
+  const impactSpeed = Math.hypot(ctx.ball.vel.x, ctx.ball.vel.z);
+  const glance = airborneWall && isGlance(offset, impactSpeed, candidates.length);
+
   // A dupla amplia a janela lateral, mas produz exatamente um contato, evento e sorteio.
   ctx.after(cross.t, () => {
     const r = ctx.random.contact.nextFloat();
@@ -208,7 +193,20 @@ export function resolveBlock(ctx: MechanicsCtx, attackSide: TeamSide): void {
     ctx.rally.possessionTeam = null;
     ctx.rally.possessionTouches = 0;
 
-    if (r < prox * BLOCK.stuffThreshold) {
+    if (glance) {
+      ctx.ball.launch(bp, glanceVelocity(impactSpeed, offset));
+      const landing = ctx.ball.predictLanding();
+      const out = Math.abs(landing.point.z) > COURT.halfWidth + BALL_RADIUS;
+      ctx.onBallContact({ side: defSide, kind: 'block', athleteId: blocker.index, outcomeToken });
+      ctx.emitTelemetry({
+        type: 'block',
+        side: defSide,
+        outcome: out ? 'out' : 'soft',
+        point: { x: 0, y: bp.y, z: bp.z },
+      });
+      ctx.hooks.banner('NAS MÃOS!');
+      ctx.planNext('pass');
+    } else if (r < prox * BLOCK.stuffThreshold) {
       // STUFF: devolve no chão do atacante
       const tgt = new THREE.Vector3(
         sideSign(attackSide) * ctx.random.contact.range(1, 3.5),

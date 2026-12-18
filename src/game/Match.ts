@@ -24,6 +24,7 @@ import { computeNetCrossing, netTouchPoint } from './mechanics/net';
 import { contactSideAt } from './mechanics/contactSide';
 import { RallyState, TouchPlan } from './RallyState';
 import { feedAttackPractice, PRACTICE_FORMAT } from './mechanics/AttackPractice';
+import { blockReadZ } from './mechanics/blockRead';
 import { prepareBlock } from './mechanics/block';
 import { executeTouch } from './mechanics/touch';
 import { MechanicsCtx, type GameplayRandomStreams } from './mechanics/context';
@@ -482,7 +483,6 @@ export class Match {
       this.ai.scheduleApproach(this.ctx, this.rally.plan);
     }
 
-    // A câmera volta à visão ampla por trás da equipe após o ataque.
     this.hooks.camera.setMode(camModeForTouch(nextKind));
 
     // spike: preparação do bloqueio adversário (mecânica; independe do atacante)
@@ -499,7 +499,7 @@ export class Match {
       const defense = this.coordinateBlockDefense(
         this.rally.plan,
         defenseSide,
-        cPoint.z,
+        isHuman ? blockReadZ(cPoint.z, this.random.ai.nextFloat()) : cPoint.z,
         cT,
         humanPrimaryId,
       );
@@ -711,12 +711,8 @@ export class Match {
     this.ball.vel.set(-Math.sign(v.x) * Math.abs(v.x) * 0.06, Math.min(v.y, 0.5), v.z * 0.25);
 
     if (wasServe) {
-      // saque na rede = ponto do recebedor
-      this.after(0.5, () => {
-        if (this.state === 'rally') {
-          awardPoint(this.scoringCtx, otherSide(this.servingTeam), 'Saque na rede', 'serve-net');
-        }
-      });
+      // Encerra o plano no impacto. A recepção prevista perdeu a validade neste instante.
+      awardPoint(this.scoringCtx, otherSide(this.servingTeam), 'Saque na rede', 'serve-net');
       return;
     }
     // rally: a bola ainda é jogável no lado de quem atacou (escaparam do bloqueio etc.)

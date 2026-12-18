@@ -4,7 +4,7 @@ import type { HumanController } from '../control/HumanController';
 import type { RallyState } from '../RallyState';
 import type { MatchStrategyState } from '../strategy/MatchStrategyCoordinator';
 import { attackFlight } from '../mechanics/attackFlight';
-import { AIRBORNE_WALL, blockerReaches } from '../mechanics/block';
+import { attackRisk } from '../mechanics/blockRead';
 
 const BOUNDS = {
   min: { x: -14, y: 0, z: -8 },
@@ -63,7 +63,6 @@ export class MatchView {
           1,
         )
       : undefined;
-    const cross = flight?.crossing;
     const blockers = attacking
       ? this.rally.blockers
           .filter(({ athlete }) => athlete.side === TeamSide.AWAY)
@@ -73,12 +72,6 @@ export class MatchView {
             z: athlete.pos.z,
           }))
       : [];
-    const blocked =
-      cross?.kind === 'cross' &&
-      blockers.some((p) =>
-        blockerReaches(p.x, p.z, p.y, cross, AIRBORNE_WALL.lateral, AIRBORNE_WALL.vertical),
-      );
-    const flightRisk = cross?.kind === 'net' ? 'net' : blocked ? 'block' : 'open';
     return {
       mode,
       serveTarget: mode === 'serve' ? { x: aim.x, y: 0.04, z: aim.z } : undefined,
@@ -106,7 +99,7 @@ export class MatchView {
               origin: valid.point.clone(),
               flight,
               blockers,
-              risk: flightRisk,
+              risk: attackRisk(flight, blockers),
             }
           : undefined,
     };

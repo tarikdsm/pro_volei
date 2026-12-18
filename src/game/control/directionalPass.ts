@@ -12,10 +12,25 @@ export function directionalRecipient<T extends Teammate>(
   passer: T,
   axis: CourtAxis,
   previous?: T,
+  target?: CourtAxis,
 ): T | undefined {
   const magnitude = Math.hypot(axis.x, axis.z);
   const valid =
     previous && previous !== passer && teammates.includes(previous) ? previous : undefined;
+  // O ponto do mouse distingue duas colegas alinhadas no mesmo raio.
+  if (target) {
+    let closest: T | undefined;
+    let radius: number = DIRECT_PLAY.cursorRadius;
+    for (const candidate of teammates) {
+      if (candidate.index === passer.index) continue;
+      const distance = Math.hypot(target.x - candidate.pos.x, target.z - candidate.pos.z);
+      if (distance < radius) {
+        closest = candidate;
+        radius = distance;
+      }
+    }
+    if (closest) return closest;
+  }
   if (magnitude < DIRECT_PLAY.direction || !Number.isFinite(magnitude)) return valid;
 
   let choice: T | undefined;
@@ -45,4 +60,29 @@ export function attackLane(axis: CourtAxis, current: number, target?: CourtAxis)
   if (target) return target.z < ATTACK_ZONES[0] / 2 ? 0 : target.z > ATTACK_ZONES[2] / 2 ? 2 : 1;
   if (Math.abs(axis.z) >= DIRECT_PLAY.direction) return axis.z < 0 ? 0 : 2;
   return axis.x >= DIRECT_PLAY.direction ? 1 : current;
+}
+
+/** A atleta escolhida pode correr enquanto o comando fica parado. Recalcular pelo
+ * ângulo de várias colegas em movimento faria o nome trocar sozinho no contato. */
+export class PassDirection {
+  private direction?: CourtAxis;
+  private target?: CourtAxis;
+
+  changed(axis: CourtAxis, target?: CourtAxis): boolean {
+    const previous = this.direction;
+    const pointerMoved = target !== undefined && target !== this.target;
+    this.target = target;
+    const length = Math.hypot(axis.x, axis.z);
+    if (!Number.isFinite(length) || length < DIRECT_PLAY.direction) {
+      this.direction = undefined;
+      return pointerMoved;
+    }
+    const x = axis.x / length;
+    const z = axis.z / length;
+    if (!pointerMoved && previous && previous.x * x + previous.z * z >= DIRECT_PLAY.turnCos) {
+      return false;
+    }
+    this.direction = { x, z };
+    return true;
+  }
 }

@@ -440,6 +440,8 @@ export const DIRECT_PLAY = {
   distanceWeight: 0.014,
   passWindow: 0.5,
   platformRadius: 1.05,
+  cursorRadius: 0.65,
+  turnCos: Math.cos(Math.PI / 18), // ignora oscilação menor que 10º no analógico
   serveAimRate: 5,
   spikeAimRate: 15,
   focusSeconds: 0.39,
@@ -448,6 +450,13 @@ export const DIRECT_PLAY = {
   blockLead: 0.24,
   // Bloqueio já comprometido no ar: duas mãos, meia largura dos ombros e raio da bola.
   handSpan: 0.43,
+  // Compromisso lateral da dupla em relação ao ponto do levantamento.
+  protectLine: 0.52,
+  protectCross: 0.64,
+  protectMiddle: 0.2,
+  fingerBand: 0.09,
+  toolSpeed: 16,
+  deflection: { forward: 0.17, lateral: 0.5, rise: 0.15, maxSpeed: 9 },
   handHeight: 2.86,
   contactOffset: 0.365,
   attackTapTicks: 7,

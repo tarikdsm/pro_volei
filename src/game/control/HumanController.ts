@@ -22,7 +22,7 @@ import {
 } from './ActionControl';
 import type { ActionContext, ActionIntent } from './ActionIntent';
 import type { ControlFrame } from './ControlFrame';
-import { directionalRecipient, attackLane } from './directionalPass';
+import { directionalRecipient, attackLane, PassDirection } from './directionalPass';
 import { courtDirection } from './courtDirection';
 import { HumanAutoControl } from './HumanAutoControl';
 import { humanContactQuality } from './timing';
@@ -60,6 +60,7 @@ export class HumanController {
   });
   private readonly actionControl = new ActionControl();
   private readonly autoControl = new HumanAutoControl();
+  private readonly passDirection = new PassDirection();
   private activeToken: number | null = null;
   private activeContext: ActionContext | null = null;
   private nextServeToken = -1;
@@ -582,12 +583,14 @@ export class HumanController {
       ) {
         // Pés plantados: só agora o direcional serve ao passe, sem arrastar a receptora.
         this.controlled.moveTo(pos.x, pos.z);
-        plan.recipient = directionalRecipient(
-          ctx.teamOf(TeamSide.HOME).athletes,
-          this.controlled,
-          axis,
-          plan.recipient,
-        );
+        const changed = this.passDirection.changed(axis, target);
+        if (changed || !plan.recipient || plan.recipient === this.controlled) {
+          const team = ctx.teamOf(TeamSide.HOME);
+          const spot = team.setterSpot();
+          plan.recipient =
+            directionalRecipient(team.athletes, this.controlled, axis, plan.recipient, target) ??
+            team.nearestTo(spot.x, spot.z, this.controlled);
+        }
       } else {
         const route = this.autoControl.receiveRoute(axis, plan, this.controlled);
         this.controlled.moveTo(route.x, route.z);

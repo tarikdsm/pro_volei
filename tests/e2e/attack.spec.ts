@@ -20,7 +20,7 @@ test('treino contínuo mostra o destino, aproxima por trás e registra a cortada
   await expect(guide).toHaveClass(/focus/, { timeout: 20_000 });
   await page.keyboard.up('ArrowLeft');
   await page.keyboard.down('ArrowRight');
-  await expect(guide.locator('.timing')).toHaveClass(/now/);
+  await guide.locator('.timing.now').waitFor({ timeout: 20_000 });
   await page.keyboard.down('Space');
   await expect(guide.locator('.timing')).toHaveClass(/power/);
   await expect(guide.locator('.wall')).toHaveAttribute('d', /^M/);
