@@ -9,10 +9,19 @@ import {
 } from '../entities/PlayerCharacter';
 import { createRiggedCharacter } from '../entities/rig/RiggedCharacter';
 import { AWAY_ROSTER, HOME_ROSTER } from '../entities/rig/roster';
-import { BASE_SLOTS, COLORS, POINT_TIMING, PLAYER, TeamSide, SETTER_SPOT } from '../core/constants';
+import {
+  BASE_SLOTS,
+  BLOCK,
+  COLORS,
+  POINT_TIMING,
+  PLAYER,
+  TeamSide,
+  SETTER_SPOT,
+} from '../core/constants';
 import { initialSlots, rotateSlots } from './rules/rotation';
 import { lerp, lerpAngle } from '../core/math3d';
 import { advancePlanarMotion } from './control/kinematics';
+import { jumpHeight } from './mechanics/jump';
 import { turnToTeam, type PointHighlight } from './camera/pointHighlight';
 
 // Atleta: casca lógica sobre o personagem visual — movimento, pulo, ação com duração.
@@ -43,6 +52,10 @@ export class Athlete {
   ) {
     this.char = makeChar(look);
     this.facing = this.previousFacing = side === TeamSide.HOME ? Math.PI / 2 : -Math.PI / 2;
+  }
+
+  get jumpSpeed(): number {
+    return this.jumpVel;
   }
 
   get isAirborne(): boolean {
@@ -114,8 +127,8 @@ export class Athlete {
 
     // pulo
     if (this.airborne) {
+      this.jumpY = jumpHeight(this.jumpY, this.jumpVel, dt);
       this.jumpVel += PLAYER.jumpGravity * dt;
-      this.jumpY += this.jumpVel * dt;
       if (this.jumpY <= 0) {
         this.jumpY = 0;
         this.airborne = false;
@@ -136,6 +149,7 @@ export class Athlete {
       this.char.setAction(moving ? 'run' : 'idle');
     }
 
+    this.char.guard = this.faceNet && Math.abs(this.pos.x) < BLOCK.guardDistance;
     this.char.jumpY = this.jumpY;
     this.char.root.position.set(this.pos.x, 0, this.pos.z);
     this.char.root.rotation.y = this.facing;

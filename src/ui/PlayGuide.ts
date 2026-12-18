@@ -1,5 +1,5 @@
 import { Vector3, type PerspectiveCamera } from 'three';
-import { ACTION_WINDOWS, BLOCK, DIRECT_PLAY, SIMULATION_TIMING } from '../core/constants';
+import { ACTION_WINDOWS, BALL_RADIUS, DIRECT_PLAY, SIMULATION_TIMING } from '../core/constants';
 import { clamp, positionAt } from '../core/math3d';
 import { HOME_ROSTER } from '../entities/rig/roster';
 import type { PlayGuide as Guide } from '../game/camera/MatchView';
@@ -165,7 +165,8 @@ export class PlayGuide {
     this.place(this.target, end.x, end.y);
     let wall = '';
     for (const player of blockers) {
-      const top = DIRECT_PLAY.handHeight + player.y * BLOCK.jumpReachFactor;
+      if (player.y <= 0 || Math.abs(player.x) > DIRECT_PLAY.blockDepth) continue;
+      const top = DIRECT_PLAY.handHeight - BALL_RADIUS + player.y;
       const a = this.project({ x: 0, y: top, z: player.z - DIRECT_PLAY.handSpan });
       const b = this.project({ x: 0, y: top, z: player.z + DIRECT_PLAY.handSpan });
       // Colchetes curtos deixam a bola visível mesmo alinhada com as mãos.

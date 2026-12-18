@@ -4,6 +4,7 @@ import type { HumanController } from '../control/HumanController';
 import type { RallyState } from '../RallyState';
 import type { MatchStrategyState } from '../strategy/MatchStrategyCoordinator';
 import { attackFlight } from '../mechanics/attackFlight';
+import { projectedJump } from '../mechanics/jump';
 import { attackRisk } from '../mechanics/blockRead';
 
 const BOUNDS = {
@@ -63,13 +64,15 @@ export class MatchView {
           1,
         )
       : undefined;
+    const crossing = flight?.crossing;
+    const horizon = (valid?.contactIn ?? 0) + (crossing?.kind === 'cross' ? crossing.t : 0);
     const blockers = attacking
       ? this.rally.blockers
           .filter(({ athlete }) => athlete.side === TeamSide.AWAY)
-          .map(({ athlete }) => ({
-            x: athlete.pos.x,
-            y: athlete.jumpY,
-            z: athlete.pos.z,
+          .map((block) => ({
+            x: block.athlete.pos.x,
+            y: projectedJump(block, horizon),
+            z: block.athlete.pos.z,
           }))
       : [];
     return {

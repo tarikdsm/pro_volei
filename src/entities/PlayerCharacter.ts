@@ -46,6 +46,8 @@ export interface CharLook {
 // Manter enxuta permite injetar um dublê nos testes (Node não tem DOM/canvas,
 // que o PlayerCharacter real usa em makeJerseyTexture).
 export interface CharVisual {
+  /** Próxima da rede: prepara as mãos acima do peito sem estender os braços contra a malha. */
+  guard?: boolean;
   root: THREE.Object3D;
   moveSpeed: number;
   jumpY: number;

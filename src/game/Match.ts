@@ -315,7 +315,7 @@ export class Match {
       planId: this.rally.allocatePlanId(),
       side: TeamSide.AWAY,
       athlete: attacker,
-      contactIn: 0.6,
+      contactIn: 0.67,
       point: new THREE.Vector3(0.9, CONTACT.spike, 0),
       kind: 'spike',
       isHuman: false,

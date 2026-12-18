@@ -59,6 +59,7 @@ export class RiggedCharacter implements CharVisual {
   readonly root = new THREE.Group();
   moveSpeed = 0;
   jumpY = 0;
+  guard = false;
 
   private readonly body = new THREE.Group();
   private readonly rig: AthleteSkeletonRig;
@@ -213,7 +214,8 @@ export class RiggedCharacter implements CharVisual {
     // O contato de ataque é comum a todas. A impulsão visual compensa a diferença do
     // alcance vertical do elenco apenas no ar, sem mover o ponto de contato nem o marcador.
     const attacking = this.action === 'spikeWindup' || this.action === 'spikeHit';
-    const reachCorrection = attacking ? Math.max(0, (1.145 - this.heightScale) * 2.06) : 0;
+    const reachCorrection =
+      attacking || this.action === 'block' ? Math.max(0, (1.129 - this.heightScale) * 2.06) : 0;
     this.body.position.y = jumpY + this.celebrationY + reachCorrection * Math.min(1, jumpY / 0.59);
   }
 
@@ -248,6 +250,13 @@ export class RiggedCharacter implements CharVisual {
       p.lShX += bob;
       p.rShX -= bob;
     }
+    if (locomotionDriven && this.guard) {
+      p.torsoPitch = 0.1;
+      p.lShX = p.rShX = 0.62;
+      p.lElX = p.rElX = -2.42;
+      p.lShZ = 0.18;
+      p.rShZ = -0.18;
+    }
     const cheering = this.action === 'celebrate' && this.jumpY <= 0;
     if (this.expression) {
       const blinkTime = (this.idleClock + this.phaseSeed) % 3.51;
@@ -259,7 +268,8 @@ export class RiggedCharacter implements CharVisual {
     this.celebrationY = cheering ? p.bounceY : 0;
     this.presentJump(this.jumpY);
     const j = this.rig.joints;
-    const l = 1 - Math.exp(-16 * dt);
+    const blocking = this.action === 'block';
+    const l = 1 - Math.exp(-(blocking ? 36 : 16) * dt);
     const crouch =
       this.jumpY > 0
         ? 0
@@ -272,11 +282,17 @@ export class RiggedCharacter implements CharVisual {
               : 0.036;
     j.hips.position.y += ((0.95 - crouch) * this.heightScale - j.hips.position.y) * l;
     const swinging = this.action === 'spikeWindup' || this.action === 'spikeHit';
-    const reach = swinging ? Math.max(0, 1 - Math.abs(this.aimTimeLeft) / 0.16) : 0;
+    const reach = blocking
+      ? Math.min(1, this.actionTime / 0.08)
+      : swinging
+        ? Math.max(0, 1 - Math.abs(this.aimTimeLeft) / 0.16)
+        : 0;
     j.neck.position.y = 0.183 * this.heightScale;
-    j.shoulderL.position.y = 0.09 * this.heightScale;
+    j.shoulderL.position.y +=
+      ((0.09 + (blocking ? 0.14 * reach : 0)) * this.heightScale - j.shoulderL.position.y) *
+      (1 - Math.exp(-42 * dt));
     j.shoulderR.position.y +=
-      ((0.09 + 0.12 * reach) * this.heightScale - j.shoulderR.position.y) *
+      ((0.09 + (blocking ? 0.14 : 0.12) * reach) * this.heightScale - j.shoulderR.position.y) *
       (1 - Math.exp(-42 * dt));
     j.handR.rotation.x += ((this.action === 'spikeHit' ? -0.55 : 0) - j.handR.rotation.x) * l;
 

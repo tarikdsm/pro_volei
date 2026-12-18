@@ -4,12 +4,6 @@ import { clamp } from '../../core/math3d';
 import type { attackFlight } from './attackFlight';
 import type { BlockCrossing } from './block';
 
-/** Sem margem para outro passo lateral quando a IA já se comprometeu com o salto. */
-export const AIRBORNE_WALL = {
-  lateral: DIRECT_PLAY.handSpan - BLOCK.zReach,
-  vertical: DIRECT_PLAY.handHeight - CONTACT.blockReach,
-} as const;
-
 /** O bloqueador (posição na rede + altura do pulo) alcança a bola no cruzamento? */
 export function blockerReaches(
   blockerX: number,
@@ -24,6 +18,16 @@ export function blockerReaches(
   if (!nearNet || zDist > BLOCK.zReach + zReachBonus) return false;
   const reach = CONTACT.blockReach + jumpY * BLOCK.jumpReachFactor + heightBonus;
   return cross.y <= reach;
+}
+
+/** Com a dupla comprometida, só os dedos e o raio da bola ampliam a área de contato. */
+export function wallReaches(x: number, z: number, jumpY: number, cross: BlockCrossing): boolean {
+  return (
+    Math.abs(x) <= DIRECT_PLAY.blockDepth &&
+    jumpY > 0 &&
+    Math.abs(z - cross.z) <= DIRECT_PLAY.handSpan &&
+    cross.y <= DIRECT_PLAY.handHeight + jumpY
+  );
 }
 
 /** A CPU lê o levantamento uma só vez, antes de a atacante poder mirar. A dupla
@@ -64,7 +68,7 @@ export function attackRisk(
   let count = 0;
   let offset = 0;
   for (const p of wall) {
-    if (blockerReaches(p.x, p.z, p.y, cross, AIRBORNE_WALL.lateral, AIRBORNE_WALL.vertical)) {
+    if (wallReaches(p.x, p.z, p.y, cross)) {
       count++;
       offset = cross.z - p.z;
     }

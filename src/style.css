@@ -231,6 +231,10 @@ body.touch #unlock-audio {
   margin-top: 4px;
 }
 
+#hint:empty,
+#caption:empty {
+  visibility: hidden;
+}
 #hint {
   position: absolute;
   bottom: 26px;

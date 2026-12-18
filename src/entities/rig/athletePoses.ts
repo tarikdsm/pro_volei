@@ -216,14 +216,13 @@ export function poseFor(
     }
     case 'block': {
       // braços disparam retos para cima com leve overshoot e pressão à frente
-      const rise = easeOutBack(phase(t, 0, 0.13), 1.3);
-      p.torsoPitch = 0.02 + 0.05 * rise;
-      p.lShX = 2.95 * rise;
-      p.rShX = 2.95 * rise;
-      p.lShZ = -0.18;
-      p.rShZ = 0.18;
-      p.lElX = 0;
-      p.rElX = 0;
+      const rise = easeOutBack(phase(t, 0, 0.102), 0.65);
+      p.torsoPitch = 0.02 + 0.17 * rise;
+      // Cotovelos junto ao corpo, antebraços verticais. Pressiona a rede só acima da fita.
+      p.lShX = p.rShX = 0.62 + 2.215 * rise;
+      p.lShZ = 0.145;
+      p.rShZ = -0.145;
+      p.lElX = p.rElX = -Math.min(2.42, 3.26 - p.lShX) * (1 - phase(t, 0.072, 0.122));
       break;
     }
     case 'serveReady': {

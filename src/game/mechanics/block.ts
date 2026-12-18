@@ -12,8 +12,9 @@ import {
   sideSign,
 } from '../../core/constants';
 import { ballisticDrive, clamp } from '../../core/math3d';
-import { AIRBORNE_WALL, blockerReaches, isGlance, glanceVelocity } from './blockRead';
-export { AIRBORNE_WALL, blockerReaches } from './blockRead';
+import { projectedJump } from './jump';
+import { blockerReaches, wallReaches, isGlance, glanceVelocity } from './blockRead';
+export { blockerReaches } from './blockRead';
 import { computeNetCrossing } from './net';
 import type { MechanicsCtx } from './context';
 import type { BlockPlan } from '../team/TeamTactics';
@@ -122,10 +123,8 @@ export function resolveBlock(ctx: MechanicsCtx, attackSide: TeamSide): void {
     : null;
   // O bloqueio que salta antecipadamente perde a margem de deslocamento lateral.
   const airborneWall = !isHumanDef && ctx.isHumanSide(attackSide);
-  const zReachBonus = airborneWall ? AIRBORNE_WALL.lateral : (humanIntent?.reach ?? 0) * 0.35;
-  const heightBonus = airborneWall
-    ? AIRBORNE_WALL.vertical
-    : (humanIntent?.penetration ?? 0) * 0.22;
+  const zReachBonus = (humanIntent?.reach ?? 0) * 0.35;
+  const heightBonus = (humanIntent?.penetration ?? 0) * 0.22;
   const committed = ctx.rally.blockPlan;
   const committedHumanIds =
     isHumanDef &&
@@ -149,13 +148,25 @@ export function resolveBlock(ctx: MechanicsCtx, attackSide: TeamSide): void {
       ? committedHumanIds!.has(blocker.index) && blocker.isAirborne && blocker.jumpY > 0.18
       : scheduled !== undefined && (scheduled.jumped || scheduled.jumpIn <= cross.t);
     if (!isScheduledBlocker) continue;
-    // A altura usa apenas o salto atual. Nenhuma leitura da intenção futura do atacante.
-    if (
-      !blockerReaches(blocker.pos.x, blocker.pos.z, blocker.jumpY, cross, zReachBonus, heightBonus)
-    )
-      continue;
+    // O salto no cruzamento é calculado com a mesma gravidade usada a cada tick.
+    const reaches =
+      airborneWall && scheduled
+        ? wallReaches(blocker.pos.x, blocker.pos.z, projectedJump(scheduled, cross.t), cross)
+        : blockerReaches(
+            blocker.pos.x,
+            blocker.pos.z,
+            blocker.jumpY,
+            cross,
+            zReachBonus,
+            heightBonus,
+          );
+    if (!reaches) continue;
 
-    const baseProximity = blockProximity(blocker.pos.z, cross.z, BLOCK.zReach + zReachBonus);
+    const baseProximity = blockProximity(
+      blocker.pos.z,
+      cross.z,
+      airborneWall ? DIRECT_PLAY.handSpan : BLOCK.zReach + zReachBonus,
+    );
     const proximity = clamp(
       baseProximity + (1 - baseProximity) * (humanIntent?.penetration ?? 0) * 0.35,
       0,

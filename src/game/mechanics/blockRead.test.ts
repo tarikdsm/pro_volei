@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { BALL_RADIUS, COURT, DIRECT_PLAY, TeamSide } from '../../core/constants';
 import { attackFlight } from './attackFlight';
 import { attackRisk, blockReadZ, glanceVelocity } from './blockRead';
+import { projectedJump } from './jump';
 import { HeadlessBall } from '../simulation/HeadlessBall';
 
 import { RandomHub } from '../../core/random';
@@ -41,6 +42,18 @@ describe('opções contra o bloqueio armado', () => {
       }
     }
   });
+  it('abre a paralela sobre quem já desce, mas fecha contra quem sobe da mesma altura', () => {
+    const shot = attackFlight(new Vector3(-1, 3, 0), { x: 7, z: 0 }, power, 1);
+    if (shot.crossing.kind !== 'cross') throw new Error('deve cruzar');
+    const { t } = shot.crossing;
+    const forecast = (jumpSpeed: number) => {
+      const y = projectedJump({ athlete: { jumpY: 0.27, jumpSpeed }, jumped: true, jumpIn: 0 }, t);
+      return attackRisk(shot, [{ x: 0.45, y, z: 0 }]);
+    };
+    expect(forecast(3.5)).toBe('block');
+    expect(forecast(-3.5)).toBe('open');
+  });
+
   it('a mesma largada não é classificada como uma pancada na ponta dos dedos', () => {
     const origin = new Vector3(-1, 3, -3);
     const shot = attackFlight(origin, { x: 7, z: 0 }, power, 1);
@@ -73,6 +86,7 @@ describe('opções contra o bloqueio armado', () => {
       index: 3,
       pos: new Vector3(wall.x, 0, wall.z),
       jumpY: wall.y,
+      jumpSpeed: 0,
       act() {},
     } as unknown as Athlete;
     const ball = new HeadlessBall();

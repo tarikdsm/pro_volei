@@ -122,7 +122,8 @@ export const BLOCK = {
   window: 0.8, // janela de tempo (s) após o contato em que o bloqueio ainda pode acontecer
   nearNetX: 1.4, // distância máx. na rede (|x|) para o bloqueador contar como "na rede"
   zReach: 0.85, // distância máx. em z entre bloqueador e ponto de cruzamento para alcançar
-  netX: 0.72, // x do bloqueador na rede (espelhado por sideSign)
+  guardDistance: 1.22, // aproximação em que as mãos sobem antes da impulsão
+  netX: 0.45, // x do bloqueador na rede (espelhado por sideSign)
   jumpReachFactor: 0.5, // ganho de alcance por metro de altura do pulo
   jumpDelayRange: [0.0, 0.12] as const, // faixa de atraso (s) do pulo agendado da IA
   stuffThreshold: 0.5, // limiar de prox p/ STUFF (devolve no chão do atacante)
@@ -280,7 +281,7 @@ export const PLAYER = {
   deceleration: 38, // m/s² — freada curta e legível
   jumpGravity: -22,
   jumpVel: 5.4, // impulso de pulo (ataque)
-  blockJumpVel: 4.6,
+  blockJumpVel: 5.05,
   height: 1.88,
 };
 
@@ -462,7 +463,8 @@ export const DIRECT_PLAY = {
   fingerBand: 0.09,
   toolSpeed: 16,
   deflection: { forward: 0.17, lateral: 0.5, rise: 0.15, maxSpeed: 9 },
-  handHeight: 2.86,
+  handHeight: 2.5, // dedos estendidos mais o raio da bola, antes da impulsão
+  blockDepth: 0.78, // limite do último passo para pressionar a rede
   contactOffset: 0.365,
   pipeDepth: [COURT.attackLine + 0.08, COURT.attackLine + 0.2],
   pipeAim: 7.9,
