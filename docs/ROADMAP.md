@@ -13,10 +13,13 @@ o treino, o replay, a nova arena, a física e o áudio.
 - [x] Passe direto, levantamento e ataque de fundo, bloqueio com leitura de ângulo e desvio.
 - [x] Teclado, mouse, controles Gamepad API, toque multidedos, menu e guia de comandos.
 - [x] Treino com mapa de ataque, replay em três câmeras e movimento reduzido.
-- [x] Atletas remodeladas, iluminação, trilha original e efeitos com posicionamento estéreo.
+- [x] Galeria interativa em **Visual → Elenco 3D**, 12 atletas com dedos articulados,
+      expressões, uniformes e penteados com movimento secundário.
+- [x] Iluminação, trilha original e efeitos com posicionamento estéreo.
 - [x] Atualização do cache offline preservando preferências, Copa, estatísticas e recompensas.
 - [ ] Medir o jogo em aparelhos físicos Android e iPhone e validar DualSense e Xbox por USB e Bluetooth.
 
+A [retomada](RETOMADA.md) organiza a próxima sessão e os testes em aparelhos reais.
 A publicação web usa `main`, CI/Pages e a tag `v3.0.0` no mesmo SHA. O identificador fica em
 **OPÇÕES**. Os pacotes nativos de desktop e celular seguem no plano de distribuição.
 

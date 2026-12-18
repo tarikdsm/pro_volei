@@ -17,7 +17,10 @@ Todas as mudanças notáveis do Pró Volei. Formato baseado em
 - Treino até cinco com reposição, aproveitamento e mapa de cada ataque. Replay com três
   câmeras, três velocidades, barra de tempo e acesso direto ao contato.
 - Arena com nova iluminação, arquibancada, foco em profundidade, reflexos e torcida articulada.
-  Novos rostos, expressões, uniformes, mãos, tênis, esqueleto interpolado e poses de contato.
+- **Visual → Elenco 3D** permite girar cada uma das 12 atletas, aproximar o rosto e ver a
+  comemoração. As jogadoras ganharam rostos próprios, expressões, tênis, uniformes com
+  escudo, dedos articulados e penteados que reagem à corrida, ao salto e à aterrissagem.
+- Esqueleto com 23 ossos, poses interpoladas entre passos e três níveis de detalhe.
 - Trilha original *Virada*, passos, derrapagens, diferentes timbres de bola, espaço estéreo,
   reverberação, transições de torcida e som do golpe no replay.
 - Tela inicial e placar redesenhados. Medidor de FPS disponível com `?fps`.

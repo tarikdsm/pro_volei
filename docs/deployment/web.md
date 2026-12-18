@@ -5,7 +5,9 @@ O alvo primário. Build estático, servível em qualquer host de arquivos.
 ## Build
 
 ```bash
-npm run build     # gera dist/ (estático, ~150 kB gzip)
+npm ci
+npm run check
+npm run build     # gera dist/ com todos os recursos locais
 npm run preview   # confere o build localmente
 ```
 
@@ -15,9 +17,9 @@ npm run preview   # confere o build localmente
 ## GitHub Pages (atual: GitHub Actions)
 
 Cada push em `main` que passa pelo workflow `.github/workflows/ci.yml` publica automaticamente em
-`https://tarikdsm.github.io/pro_volei/`. O job `check` executa qualidade, cobertura, build e smoke
-Chromium do `dist/` servido por `vite preview`; somente depois envia **esse mesmo diretório** ao
-Pages. O job privilegiado `deploy` depende de `check` e não faz checkout nem executa comandos do
+[o jogo no Pages](https://tarikdsm.github.io/pro_volei/). O job `check` executa qualidade,
+cobertura, build, smoke e testes offline em Chromium com `dist/` servido por `vite preview`.
+Se esses passos passarem, ele envia **esse mesmo diretório** ao Pages. O job privilegiado `deploy` depende de `check` e não faz checkout nem executa comandos do
 repositório.
 
 O pipeline usa as actions oficiais atuais:
@@ -29,6 +31,19 @@ O pipeline usa as actions oficiais atuais:
 
 O sufixo `run_attempt` isola o artefato de cada reexecução. Assim, um rerun recompila, testa e
 publica o SHA original sem colidir com o artefato de uma tentativa anterior.
+
+### Publicação da versão 3.0.0
+
+Confira a [verificação da versão](../release/3.0.0-verification.md). A referência para o
+pacote estático é o artefato `github-pages-${{ github.run_attempt }}` da execução verde de
+`main`. Extraia o arquivo `artifact.tar` numa pasta limpa. O ZIP para distribuição deve
+conter `index.html`, `sw.js` e `manifest.webmanifest` na raiz, com os mesmos arquivos
+estáticos. O service worker depende de HTTPS ou de localhost.
+
+Compare o commit no menu **OPÇÕES** com o `headSha` da execução, o SHA do deployment e o
+commit da tag anotada. Para validar a atualização, abra uma 2.0.0 com dados de teste no
+mesmo perfil, entre no menu e confira o progresso depois da substituição do cache. Termine
+com uma recarga offline e o início de uma nova partida. O pacote preserva o save da 2.0.0.
 
 ### Evidência de deploy, rollback e restauração
 
@@ -151,10 +166,12 @@ browser, defina a resolução da janela. Bom para alcançar jogadores e receber 
 
 ## Checklist de qualidade web
 
-- [ ] Tela de carregamento enquanto o WebGL inicializa
-- [ ] `<meta>` de PWA + manifest para "instalar" e rodar em tela cheia
-- [ ] Testar em Chrome, Firefox, Safari (desktop e iOS Safari)
-- [ ] Verificar caça a memória em sessões longas (a torcida instanciada é o maior custo)
+- [x] Exibir a tela de carregamento durante a inicialização do WebGL.
+- [x] Servir o manifesto, os ícones e o service worker para instalação e cache offline.
+- [x] Testar Chromium, Firefox e WebKit com Playwright.
+- [x] Registrar o uso de memória em sessões longas com `npm run perf:release -- 1800`.
+- [ ] Confirmar o perfil de desempenho nos aparelhos de referência e no Safari de iPhone.
+- [ ] Jogar com DualSense e Xbox físicos por USB e Bluetooth.
 
 > Este mesmo `dist/` é a base dos wrappers de [Desktop/Steam](desktop-steam.md) e
 > [Mobile](mobile.md) — mantenha o build web saudável e todos se beneficiam.

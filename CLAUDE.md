@@ -12,10 +12,11 @@ materiais GLSL, imagens locais, áudio sintetizado e trilha própria em estéreo
   código web em todos; wrappers nativos entram depois. Ver [docs/ROADMAP.md](docs/ROADMAP.md).
 - **Multiplayer:** fora de escopo — foco em single-player vs CPU. Não introduzir backend/netcode.
 - **Marco atual:** 3.0.0. Câmera por trás da equipe, passe e levantamento pelo direcional,
-  cortada em câmera lenta, treino com mapa, replay e quatro formas de controle. Preserva
-  Copa, formatos, progressão e preferências da série 2. A publicação web usa `main`,
-  CI/Pages e tag no mesmo commit. Aferições em Android, iPhone e controles físicos ficam
-  registradas separadamente da emulação. Ver [docs/ROADMAP.md](docs/ROADMAP.md).
+  cortada em câmera lenta, treino com mapa, replay, quatro formas de controle e galeria
+  das 12 atletas em **Visual → Elenco 3D**. Preserva Copa, formatos, progressão e preferências
+  da série 2. A publicação web usa `main`, CI/Pages e tag no mesmo commit. Aferições em
+  Android, iPhone e controles físicos ficam registradas separadamente da emulação.
+  Ver [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Stack
 
@@ -73,7 +74,7 @@ src/
 ├── main.ts        bootstrap, renderer, loop fixo 60 Hz, slow-motion, injeta Hooks no Match
 ├── core/          constants, math3d (solvers balísticos), Input, AudioEngine
 ├── world/         Court, Arena, Stadium, Crowd instanciada, Referee
-├── entities/      rig/ (atleta com esqueleto e poses interpoladas — padrão), PlayerCharacter (contratos + legado), Ball
+├── entities/      rig/ (atleta com 23 ossos e poses interpoladas), PlayerCharacter (contratos + legado), Ball
 ├── systems/       CameraDirector (traseira e destaques), Effects (partículas/confete)
 ├── game/          Team (rodízio) e Match (máquina de estados do rally + regras + IA)
 └── ui/            HUD, Menu, PlayGuide, TouchControls, ReplayViewer, AttackMap

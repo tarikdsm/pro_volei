@@ -2,9 +2,9 @@
 
 Guia de desenvolvimento. Para contexto de arquitetura, veja [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-> **Pausa vigente:** Fases 1–2 e subfases 3A–3C estão concluídas; não há plano ativo. Não inicie
-> 3D ou fases seguintes sem nova autorização explícita; consulte o
-> [índice dos planos](docs/superpowers/plans/README.md).
+A versão pública é a [3.0.0](docs/release/3.0.0-verification.md). A [retomada](docs/RETOMADA.md)
+reúne o lance de referência e as verificações em dispositivos. Os
+[planos anteriores](docs/superpowers/plans/README.md) preservam a história do projeto.
 
 ## Pré-requisitos
 
@@ -17,7 +17,7 @@ Guia de desenvolvimento. Para contexto de arquitetura, veja [docs/ARCHITECTURE.m
 ```bash
 git clone https://github.com/tarikdsm/pro_volei.git
 cd pro_volei
-npm install
+npm ci
 npm run dev        # http://localhost:5173
 ```
 
@@ -32,9 +32,8 @@ npm run dev        # http://localhost:5173
 4. Faça commits diretamente em `main`, pequenos e atômicos. O CI valida o SHA enviado.
 5. Se o CI remoto falhar, interrompa trabalho novo e corrija ou reverta em novo commit.
 
-O CI roda `npm run check`, build e smoke Chromium do `dist/` servido por `vite preview` em cada
-push para `main`. Depois do smoke, o mesmo `dist/` é enviado ao Pages e publicado pelo job
-`deploy`; nenhum segundo job reconstrói o jogo. Consulte
+A cada push para `main`, o CI roda `npm run check`, build, smoke e jornada offline em Chromium
+com o `dist/` servido pelo `vite preview`. O job `deploy` publica esse mesmo pacote no Pages. Consulte
 [docs/deployment/web.md](docs/deployment/web.md) para verificar workflow, ambiente, deployment,
 URL pública e rollback.
 
@@ -54,7 +53,12 @@ npm run format       # prettier --write .   (format:check só verifica)
 npm run test         # vitest run      (test:watch para watch)
 npm run test:coverage # cobertura V8 de todo src, com threshold inicial de 30%
 npm run workflow:check # valida sintaxe/schema de .github/workflows/ci.yml
+npx playwright install chromium firefox webkit
+npm run test:e2e     # controle, partidas, interface, recuperação e mobile
 npm run test:e2e:smoke:prod # smoke Chromium do dist servido por vite preview
+npm run test:e2e:offline    # instalação, partida e recarga offline
+npm run test:e2e:matrix     # três navegadores e dois perfis móveis
+npm run perf:release -- 1800 # abertura e sessão de 30 min
 npm run check        # workflow + typecheck + lint + format:check + cobertura
 ```
 
@@ -79,7 +83,7 @@ npm run check        # workflow + typecheck + lint + format:check + cobertura
 - **Priorize lógica pura:** física (`math3d`), regras (pontuação, rodízio, set/partida),
   seleção de alvo da IA. São determinísticas e baratas de testar.
 - Ao refatorar `Match.ts`, escreva o teste de caracterização **antes** de mover o código
-  (ver [ARCHITECTURE.md](docs/ARCHITECTURE.md#abordagem-strangler-com-tdd)).
+  (ver [ARCHITECTURE.md](docs/ARCHITECTURE.md#padrão-a-seguir-strangler-com-tdd)).
 - Código que depende de DOM/WebGL: isole a lógica testável; deixe o render fino e sem regra.
 
 ## Commits

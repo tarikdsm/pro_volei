@@ -6,7 +6,8 @@ Como o Pró Volei é montado hoje e para onde a estrutura de código deve evolui
 
 O jogo é uma aplicação web single-page. `src/main.ts` monta o renderer Three.js, o mundo
 (quadra, arena, torcida, juiz), os sistemas (câmera, efeitos) e a partida (`Match`), e roda
-o game loop via `requestAnimationFrame`. Tudo é procedural e offline.
+o game loop via `requestAnimationFrame`. Os modelos são procedurais. A fonte, a capa,
+o panorama e a música fazem parte do pacote offline.
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
@@ -37,27 +38,93 @@ injetadas (audio, effects, camera, crowd, referee, arena). O wiring acontece em 
 
 | Pasta | Responsabilidade | Arquivos |
 |---|---|---|
-| `core/` | Fundamentos sem estado de jogo | `constants.ts` (dimensões, física, dificuldades, cores), `math3d.ts` (solvers balísticos, easing, RNG), `Input.ts` + `input/` (fila semântica e câmera), `time/` (runner fixo e slow-motion), `AudioEngine.ts` (áudio procedural) |
-| `world/` | Cenário estático e ambiente | `Court.ts`, `Arena.ts`, `Crowd.ts` (~1500 instanciados), `Referee.ts` |
-| `entities/` | Atores dinâmicos | `rig/` (atleta 2.0: `AthleteSkeleton` 19 ossos, `AthleteBodyGeometry` skinned por região, `RiggedCharacter` — personagem padrão), `PlayerCharacter.ts` (contratos `CharVisual`/`CharFactory`/`CharLook` + humanoide legado), `Ball.ts` (rastro, sombra) |
-| `systems/` | Sistemas transversais | `CameraDirector.ts` (câmera broadcast), `Effects.ts` (partículas, confete, shake) |
+| `core/` | Fundamentos sem estado de jogo | `constants.ts` (dimensões, física, dificuldades, cores), `math3d.ts` (solvers balísticos, easing, RNG), `Input.ts` + `input/` (fila semântica e câmera), `time/` (runner fixo e slow-motion), `AudioEngine.ts` e `audio/` (síntese e mixagem) |
+| `world/` | Cenário estático e ambiente | `Court.ts`, `Arena.ts`, `Crowd.ts` (torcida instanciada), `Stadium.ts`, `ArenaFocus.ts`, `Referee.ts` |
+| `entities/` | Atores dinâmicos | `rig/` (`AthleteSkeleton` com 23 ossos, `AthleteBodyGeometry` com pesos de pele por região, `RiggedCharacter` — personagem padrão), `PlayerCharacter.ts` (contratos `CharVisual`/`CharFactory`/`CharLook` + humanoide legado), `Ball.ts` (rastro, sombra) |
+| `systems/` | Sistemas transversais | `CameraDirector.ts` (câmera atrás da equipe, aproximação e destaques), `Effects.ts` (partículas, confete, shake) |
 | `game/` | Regras, estado, IA e controle | `Match.ts` (orquestrador), `RallyState.ts`, `Team.ts`, `simulation/` (timeline analítica), `rules/`, `mechanics/`, `strategy/`, `ai/AiController`, `control/HumanController` |
-| `ui/` | Apresentação e input do jogador | `HUD.ts`, `Menu.ts`, `TouchControls.ts` |
+| `ui/` | Apresentação e input do jogador | `HUD.ts`, `PlayGuide.ts`, `Menu.ts`, `TouchControls.ts`, `ReplayViewer.ts`, `AttackMap.ts`, `RosterView.ts` |
 
-### Pipeline local de assets 2.0
+### Pipeline local de assets 2.0 e recursos da 3.0
 
-A v1.1 continua procedural. A 2.0 pode carregar GLB, texturas e áudio versionados em
-`public/assets/`, sempre por caminhos locais e manifesto. Fontes reproduzíveis vivem em
-`assets-src/` ou `tools/`; o runtime nunca busca CDN/API. Render/animação consomem snapshots e
-eventos da simulação, sem alterar regras ou física.
+O pacote de produção carrega arquivos de `public/assets/` por caminhos relativos. O
+[manifesto](../assets-src/manifest.json) identifica origem, direitos, limite de bytes, SHA-256
+e alternativa para cada item. A aplicação não depende de CDN nem de serviços de rede externos.
+Renderização e animação consomem as poses e os eventos da simulação.
+
+### Elenco e nível de detalhe
+
+O esqueleto e as superfícies básicas permitem jogar enquanto os detalhes são carregados.
+`detail/AthleteDetail` substitui as geometrias que recebem rosto e cabelo. O esqueleto,
+os pesos da expressão e a identidade da atleta sobrevivem à troca. O penteado usa uma
+tangente ao longo da mecha para orientar o brilho. A raiz reage ao deslocamento e à aterrissagem.
+A ponta das tranças e dos rabos de cavalo acompanha a raiz com atraso. Os dedos de cada
+mão compartilham uma articulação que abre no bloqueio e se fecha na comemoração.
+
+A textura com a identificação do uniforme acompanha a superfície da camisa. Isso mantém
+o nome e o número junto ao tecido quando os ombros giram. O nível de detalhe tem três
+faixas. Em aparelhos móveis a partida usa no máximo a intermediária. O menu **VISUAL →
+ELENCO 3D** carrega `RosterView` sob demanda e exibe uma atleta de cada vez. Os comandos de
+comemoração e de rotação da galeria preservam a simulação da partida.
+
+### Do comando ao contato na 3.0
+
+1. `KeyboardInput`, `bindMouse`, `GamepadInput` e `TouchControls` escrevem em `InputHub`.
+   A Gamepad API é lida no quadro de apresentação. O analógico passa por uma zona morta e a
+   cruzeta usa a mesma base de tela. Desconectar cancela a carga. A mira do mouse projeta
+   o cursor no piso com a câmera do quadro apresentado. A simulação recebe `ControlFrame`.
+2. `AutoSelector` escolhe quem vai defender a bola. `directionalPass.ts` escolhe quem vai
+   **receber o passe**. São decisões independentes. Ao chegar à marca (raio de 1,05 m,
+   até 0,50 s do contato), a direção identifica a colega pelo ângulo e pela distância.
+   `PassDirection` ignora mudanças menores que 10° e mantém o alvo em repouso. Uma posição
+   de mouse perto da colega resolve duas opções no mesmo ângulo.
+3. O levantamento usa três corredores. Quando a levantadora está na rede, a faixa central
+   pode acionar uma atacante do fundo. O ponto de impulsão é calculado atrás da linha de
+   ataque. O plano do toque carrega a destinatária entre a formação da equipe e o contato.
+4. `attackFlight.ts` calcula o voo e o cruzamento da rede para a indicação na tela e para
+   a jogada. A dispersão de execução entra no contato. O efeito do topspin é aproximado por
+   uma aceleração vertical constante nesse voo curto. O salto analítico permite comparar a
+   altura futura das mãos com o cruzamento, inclusive em passos fracionados por um evento.
+5. O bloqueio escolhe a cobertura ao se formar. Um ataque forte nos últimos 9 cm do alcance
+   lateral pode desviar nas mãos e continuar em jogo. A defesa pode deixar sair uma bola
+   adversária que cairia claramente fora. O desvio na fita também altera a velocidade real
+   da bola. Os parâmetros de controle e de contato ficam em `DIRECT_PLAY` e `BLOCK`.
+6. `AttackPractice` repõe um passe em vez de iniciar um saque. Usa o mesmo motor de pontos,
+   IA e contatos. Só o treino cria um `PracticeReport`. O relatório classifica cada golpe
+   depois do rali, com o alvo anterior ao desvio. O mapa é carregado no fim da série.
+
+### Apresentação e áudio
+
+- `MatchView` entrega a posição da bola, a atleta ativa, a previsão de contato e a orientação
+  do rali. `CameraDirector` enquadra por trás do time e aproxima a cortada. `PlayGuide` projeta
+  a linha de passe, a trajetória e o alcance estimado das mãos com a mesma câmera.
+- A preparação reduz a escala de tempo para 0,34 nos últimos 0,39 s simulados da cortada.
+  A batida tem um pulso a 0,22. Os comandos permanecem ativos e as regras avançam em
+  passos de 1/60 s. As opções de movimento e tremor são resolvidas na apresentação.
+- `PoseInterpolation` interpola posição e rotação de 23 ossos entre passos em buffers fixos.
+  Restaura os ângulos originais antes do solver para impedir que a taxa de quadros mude a
+  próxima pose. `ProfileMesh`, os pesos de pele, os materiais de cabelo, pele e camiseta e
+  os alvos de expressão trabalham no espaço de repouso de cada atleta.
+- `Stadium` usa o panorama local atrás da torcida instanciada. `ArenaFocus` separa o fundo em
+  um passe próprio nos perfis médio e alto. Os contadores de render incluem os dois passes.
+  No perfil baixo, o jogo desenha diretamente. A arena mantém a iluminação procedural
+  quando o panorama está indisponível.
+- `ReplayTape` mantém uma janela circular de seis segundos simulados a 30 amostras por
+  segundo e inclui o gesto da árbitra. `ReplayViewer` interpola as amostras com a partida
+  parada. O desenho restaura os objetos ao sair. Não há ressimulação, avanço do placar,
+  consumo de aleatoriedade tática ou gravação do replay no save.
+- `CourtFoley` e `FloorAudio` geram impactos e movimento. `ArenaTheme` toca a composição
+  estéreo local *Virada*. O mixer separa som geral, efeitos, torcida e música. O ciclo de
+  vida trata a perda de foco e o desbloqueio do áudio. O jogo permanece utilizável sem som
+  ou vibração disponíveis.
 
 ## Física
 
 Trajetórias são resolvidas de forma **analítica** (não há integrador de física genérico) em
-`core/math3d.ts`. Isso dá controle total e determinístico sobre a jogabilidade:
+`core/math3d.ts` e `game/mechanics/attackFlight.ts`. Os solvers básicos são os seguintes.
 
 - `ballisticArc(p0, target, apexAbove)` — passe/levantamento em arco; garante chegada no alvo.
-- `ballisticDrive(p0, target, time)` — cortada/saque tenso; resolve a velocidade dado o tempo.
+- `ballisticDrive(p0, target, time)` calcula a velocidade para um tempo de voo escolhido.
 - `serveDrive(p0, target, crossHeight)` — saque que cruza o plano da rede numa altura exata
   (evita o bug histórico de "todo saque na rede").
 - `timeToHeight` / `positionAt` — previsão para IA e posicionamento de defensores.
@@ -185,18 +252,20 @@ um fingerprint de placar, rotação, tick e epochs impede seu uso como rewind do
 Restore é transacional e reverte RNG e estratégia se qualquer metade falhar. O browser de produção
 não instancia nem retém esse histórico de diagnóstico.
 
-### Pipeline de controle 2.0
+### Pipeline de controle
 
-`KeyboardInput` e `TouchControls` escrevem no mesmo `InputHub`. O hub preserva press/release
-timestamped e cancelamentos explícitos; `main.ts` converte o `InputFrame` de espaço de tela pelo
-snapshot de `CameraDirector.inputBasis()` e entrega somente `ControlFrame` ao jogo. Assim,
-`game/` não conhece DOM, códigos de tecla, eventos sintéticos nem Three.js para interpretar direção.
+`InputHub` preserva pressionamentos, solturas e cancelamentos com o horário do evento.
+`main.ts` converte o `InputFrame` de espaço de tela com `CameraDirector.inputBasis()` e
+entrega somente `ControlFrame` ao jogo. O código em `game/` interpreta a direção sem
+conhecer DOM, códigos de tecla ou o dispositivo físico.
 
-`ActionButtonMachine` consome esse frame uma vez por tick: menos de 12 ticks é tap, 12 ou mais é
-hold, a carga chega a 1 após mais 30 ticks e um press até 9 ticks cedo vira buffer. O gesto fica
-preso ao `planId`, sobrevive à troca de atleta do mesmo plano e é cancelado por token/lifecycle.
-`ActionResolver` gera `ActionIntent` neutra de engine; `ActionControl` a retém até `Match` entregá-la
-a `touch`/`block`. Teclado e touch nunca possuem gramáticas paralelas.
+`ActionButtonMachine` consome esse quadro uma vez por tick. O limiar do gesto longo é
+de 12 ticks e a carga chega ao máximo após mais 30 ticks. Na cortada, os intervalos
+são de 7 e 8 ticks para compensar a dilatação do tempo. Um comando até 9 ticks antes
+da janela fica em espera. O gesto pertence ao `planId`, sobrevive à troca de atleta do
+mesmo plano e é cancelado em uma mudança de plano ou perda de foco. `ActionResolver`
+gera `ActionIntent` e `ActionControl` a retém até `Match` entregá-la a `touch` ou `block`.
+Todos os dispositivos usam a mesma gramática.
 
 Recepção/defesa e bloqueio passam por `AutoSelector`. O ETA replica o mesmo integrador planar de
 `Athlete.update`, inclusive velocidade lateral, aceleração e frenagem. A atribuição inicial não

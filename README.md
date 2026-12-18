@@ -1,136 +1,133 @@
-# 🏐 PRÓ VOLEI
+# Pró Volei 3.0
 
-Jogo de vôlei 3D no browser — **você contra o computador**, 6×6, quadra oficial,
-torcida viva, juiz, câmera de transmissão dinâmica. Feito com Three.js + TypeScript + Vite.
+**[Jogar no navegador](https://tarikdsm.github.io/pro_volei/)** · [Guia de ataque em 32 s](https://github.com/tarikdsm/pro_volei/releases/download/v3.0.0/Pro-Volei-Guia-de-ataque.mp4) · [Ver uma jogada](https://github.com/tarikdsm/pro_volei/releases/download/v3.0.0/Pro-Volei-3.0.mp4) · [O que mudou](CHANGELOG.md)
 
-**🎮 Jogue agora: https://tarikdsm.github.io/pro_volei/**
+Vôlei de quadra 6 × 6 contra a CPU. Jogue atrás da equipe azul, distribua a bola com o
+direcional e escolha no ar como vencer o bloqueio. A partida funciona offline depois
+que o navegador termina de baixar e instalar o jogo.
 
-Funciona no desktop (teclado) e no **celular (controles de toque)** — melhor na horizontal.
+![Tainá sobe contra o bloqueio duplo em uma partida do Pró Volei](docs/release/3.0.0/replay.webp)
 
-**Versão do código:** **2.0.0**. As Fases 1–7 estão concluídas; o artefato identificado por versão
-e SHA é promovido pela `main`, CI/Pages e tag do mesmo commit. O jogo possui simulação
-determinística, IA coletiva, Copa curta, cosméticos, opções de acessibilidade, PWA offline,
-recuperação de plataforma e perfis adaptativos de qualidade.
+## Como jogar
 
-O time da casa conta com **Elisa** (#1, rabo de cavalo castanho claro), **Heloisa**
-(#2, cabelo preto liso) e **Isabela** (#3, loira) — nomes estampados nas costas das camisas.
+Comece por **TREINO**. Cada ponto começa com um passe para a levantadora. Escolha uma ponta,
+segure a ação na faixa verde e mire no espaço ao lado das mãos. A primeira equipe a cinco
+vence. O mapa final deixa você selecionar cada ataque e comparar a mira, a velocidade e
+o resultado. O treino não altera a Copa nem as estatísticas de carreira.
 
-## Como rodar localmente
+| Dispositivo | Mover e mirar | Ação | Pausar |
+|---|---|---|---|
+| Teclado | Setas | Espaço | Esc |
+| Mouse | Aponte na quadra | Botão esquerdo | Botão direito |
+| DualSense (PS5) | Analógico esquerdo ou cruzeta | × ou R2 | Options |
+| Xbox | Analógico esquerdo ou direcional | A ou RT | Menu |
+| Celular ou tablet | Direcional à direita | Botão à esquerda | Ⅱ ou gire a tela |
 
-```bash
-npm install   # instala as dependências (node_modules não vai para o git)
-npm run dev   # abre em http://localhost:5173
-```
+No controle, aperte um botão com a página em foco. O jogo usa a [Gamepad API](https://developer.mozilla.org/en-US/docs/Web/API/Gamepad_API/Using_the_Gamepad_API)
+com mapeamento padrão em HTTPS ou localhost. O tipo de controle, a vibração e o desbloqueio
+do áudio dependem do navegador e do sistema. Se o navegador pedir um gesto para ativar o som,
+use o aviso na tela. No celular, a partida rápida começa na horizontal. Pause para abrir o menu.
 
-A release atual funciona **100% offline** depois do `npm install`: geometria procedural,
-texturas em canvas e áudio via Web Audio API, sem downloads remotos em runtime. O design 2.0
-também permite modelos, texturas e sons locais otimizados; a regra de zero assets remotos permanece.
+### Do saque à cortada
 
-A Copa tem quatro adversárias com identidades táticas, retomada entre sessões e quatro recompensas
-cosméticas sem vantagem de gameplay. Preferências, estatísticas e progresso usam save versionado
-com migração e fallback em memória quando o storage está bloqueado ou corrompido.
+1. **Saque.** Mire na outra quadra, segure a ação e solte na faixa verde.
+2. **Recepção.** Leve a atleta marcada até a queda da bola. Assim que a linha aparecer,
+   aponte para a colega. Soltar o direcional conserva a escolha. Use a ação no tempo
+   da bola para dar precisão ao passe e ajudar a defender uma pancada forte.
+3. **Levantamento.** Aponte à esquerda, para a frente ou à direita. Se a levantadora
+   estiver na rede, o meio chama uma atacante do fundo, que salta de trás da linha
+   de três metros. O passe e o levantamento saem só com a direção quando a atleta chega
+   bem posicionada. Um toque levanta alto e segurar acelera a jogada.
+4. **Cortada.** A câmera se aproxima e o tempo desacelera. Segure a ação na faixa verde
+   e ajuste o alvo até o contato. Procure a paralela ou a diagonal livre. A borda amarela
+   indica uma chance de explorar os dedos do bloqueio com potência. Um toque curto com
+   direção coloca a bola. Sem direção, a atacante faz uma largada.
+5. **Bloqueio.** Acompanhe a atacante junto à rede e segure a ação para fechar o ângulo.
+
+| Direção do passe | Leitura do bloqueio |
+|---|---|
+| ![A linha aponta para a colega escolhida em tempo real](docs/release/3.0.0/passe.webp) | ![A mira mostra o destino do ataque em câmera lenta](docs/release/3.0.0/ataque.webp) |
+
+Em **REVER LANCE**, arraste a barra ou vá direto à **BATIDA**. Alterne entre a rede,
+a lateral e o fundo a 0,25×, 0,5× ou 1×. Em **OPÇÕES**, ajuste volumes, escala do placar,
+contraste, paleta, tolerância de tempo e movimento. Com movimento reduzido, a câmera lenta,
+o replay e o tremor de câmera ficam desativados.
+
+### Conheça as jogadoras
+
+Em **VISUAL → ELENCO 3D**, use as setas para alternar entre as 12 atletas. Arraste a
+jogadora para girá-la ou use **GIRAR**. Aproxime o rosto, volte à visão de corpo inteiro
+e experimente a comemoração. Os rostos, penteados, uniformes e movimentos também aparecem
+em quadra.
+
+![Tainá, número 6, no Elenco 3D](docs/release/3.0.0/elenco.webp)
+
+### Partidas e Copa
+
+- **Oficial** é o formato curto do jogo. Vence quem ganhar dois sets (11, 11 e 7 pontos).
+  Vale a vantagem de dois até os tetos de 15, 15 e 11.
+- **Rápida** tem um set a 15. **Clássica** é melhor de três sets a 25. Ambas exigem
+  dois pontos de vantagem, sem teto.
+- Há rodízio e até três toques por posse. O bloqueio não gasta um toque. A fita pode
+  desviar a bola para qualquer um dos lados.
+- **Copa** inclui quatro adversárias com estilos próprios, retomada entre partidas e quatro
+  recompensas visuais. As dificuldades Fácil, Normal e Difícil mudam as decisões e a
+  precisão da CPU. As regras físicas são as mesmas.
+
+A Copa, as estatísticas e as preferências ficam neste navegador. Ao trocar de aparelho ou
+limpar os dados do site, o progresso não é transferido. A 3.0.0 lê o save da 2.0.0.
+
+## Instalação
+
+Na [página do jogo](https://tarikdsm.github.io/pro_volei/), use a opção de instalar ou adicionar
+à tela de início do navegador. Termine o primeiro carregamento com internet. Se já tiver
+uma partida em andamento ao receber uma atualização, volte ao título para ativá-la.
+
+A [versão web em ZIP](https://github.com/tarikdsm/pro_volei/releases/download/v3.0.0/Pro-Volei-3.0.0-web.zip) inclui
+os arquivos do site. Descompacte em uma pasta vazia, sirva essa pasta com um servidor
+HTTP local, por exemplo `python3 -m http.server 8000`, e acesse `http://localhost:8000`.
+Cada endereço tem seu próprio progresso salvo.
 
 ## Desenvolvimento
 
-Ferramental profissional configurado. Antes de commitar, rode o portão de qualidade:
+Use Node.js 22 (`.nvmrc`) e o npm. A aplicação usa TypeScript, Three.js, WebGL 2 e Web Audio.
+A [origem dos arquivos](assets-src/manifest.json) acompanha o projeto. O jogo carrega a
+fonte, a capa, a arquibancada e a música *Virada* do próprio pacote.
 
-```bash
-npm run check   # workflow + typecheck + lint + format + cobertura
-npm run test    # só os testes (Vitest)
-npm run test:coverage # testes + cobertura V8 (mínimo de 30% em todo src)
-npm run lint    # ESLint (lint:fix aplica correções)
-npm run format  # Prettier
+```sh
+npm ci
+npm run dev          # abra o endereço local exibido pelo Vite
+npm run dev:lan      # opcional para testar na rede local
 ```
 
-O CI roda `npm run check`, build e smoke Chromium do `dist/` servido por `vite preview` em cada
-push para `main`. O fluxo do projeto permanece main-only, com commits e push em main. Guia
-completo de setup, estilo e fluxo em
-**[CONTRIBUTING.md](CONTRIBUTING.md)**.
-
-## Publicar no GitHub Pages
-
-Pushes verdes em `main` publicam automaticamente pelo GitHub Actions o mesmo `dist/` que passou
-por cobertura, build e smoke de produção. O site atual é
-**https://tarikdsm.github.io/pro_volei/**.
-
-As Fases 1C e 1D deixaram o repositório literalmente main-only: o deploy é feito somente pelo
-Actions. Para rollback, reexecute um workflow verde anterior ou use `git revert`; não existe
-branch de deploy nem fallback concorrente. Verificação do Pages, policy, deployments e operação
-estão em
-**[docs/deployment/web.md](docs/deployment/web.md)**.
-
-### Controles no celular (toque)
-
-**Botão 🏐** (esquerda) faz tudo: segure para carregar o saque e toque no tempo da ação ·
-**joystick** (direita) move, mira e escolhe o ataque durante o levantamento. Em portrait a partida
-pausa e pede para girar o aparelho; em landscape ela ocupa a tela e volta ao jogo. A partida
-rápida inicia automaticamente no landscape e não há botão de pausa sobre a quadra.
-
-### Controles no teclado
-
-| Momento | Tecla | Ação |
-|---|---|---|
-| Saque | **segurar ESPAÇO** | carrega a força — solte na *zona verde* para o saque perfeito |
-| Saque | **SETAS** | ajusta a mira no campo adversário, relativa à câmera |
-| Recepção/Defesa | **SETAS** | move o jogador (anel verde) até o ponto de queda (anel amarelo) |
-| Recepção/Defesa | **ESPAÇO** | no momento do toque = passe perfeito · contra cortada forte é obrigatório! |
-| Levantamento | **SETAS** | escolhe a direção do ataque; neutro preserva a recomendação atual |
-| Ataque | **ESPAÇO** | pula — o timing do pulo define a força da cortada |
-| Ataque | **SETAS** | mira a cortada no ar (losango azul), relativa à câmera |
-| Bloqueio | **SETAS** | desliza ao longo da rede |
-| Bloqueio | **ESPAÇO** | pula para bloquear |
-| — | **ESC** | pausa |
-
-### Regras implementadas
-Rally point · 3 toques por posse · rodízio de 6 posições · toque de bloqueio não conta ·
-saque na rede = ponto do recebedor · bola na rede durante o rally continua viva ·
-set point / vitória por 2 de vantagem · formatos: Oficial 2.0 (melhor de 3 a 11·11·7),
-Rápida (1 set a 15) e Clássica (melhor de 3 a 25).
-
-### Dificuldades
-**Fácil** — CPU lenta, erra mais, defende pouco. **Normal** — equilíbrio.
-**Difícil** — CPU reage rápido, saca forte, bloqueia e defende muito. Cortadas fortes
-exigem ESPAÇO no tempo certo para defender ("DEFESAÇA!").
-
-A IA 2.0 observa somente informação pública atrasada conforme a dificuldade, mantém memória curta
-da partida e compromete jogadas sem retarget: saque float/potente, levantamentos alto/rápido/
-acelerado e ataques de potência/colocado/largada. A dificuldade altera percepção, decisão e
-consistência técnica, mas não a realização física do saque nem lê input/alvo privado do jogador.
-
-## Arquitetura
-
-```
-src/
-├── core/        constantes, solvers balísticos, input, áudio procedural
-├── world/       quadra, ginásio, torcida instanciada (~1500), juiz
-├── entities/    personagens humanoides procedurais, bola com rastro
-├── systems/     diretor de câmera broadcast, partículas/confete
-├── game/        Match, regras, controle, simulação headless, TeamBrain e estratégia da CPU
-├── meta/        Copa, cosméticos e preferências/acessibilidade
-├── platform/    save, PWA, desbloqueio de áudio e recuperação do app
-└── ui/          HUD (placar, medidor, banners) e menus
+```sh
+npm run check        # workflow, tipos, lint, formatação e testes com cobertura
+npx playwright install chromium firefox webkit
+npm run test:e2e
+npm run build
+npm run test:e2e:smoke:prod
+npm run test:e2e:offline
+npm run test:e2e:matrix
+npm run perf:release -- 1800   # mede o carregamento e uma sessão de 30 minutos
+npm run preview      # serve dist/ localmente, com o service worker
 ```
 
-Detalhes em **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**. Plano de produto em
-**[docs/ROADMAP.md](docs/ROADMAP.md)**.
+Use `?touch=1` para conferir a interface de toque, `?fps` para ver a taxa de quadros e
+`?debug=1&seed=10` para reproduzir uma partida com dados de depuração. O perfil
+`PRO_VOLEI_E2E_GPU=1` permite usar a GPU local no Chromium com Linux e X11.
 
-## Documentação
+## Publicação e documentação
 
-| Doc | Para quê |
+A cada push em main, o GitHub Actions executa `npm run check`, build, smoke de produção e
+jornada offline. O Pages recebe o mesmo `dist/` aprovado. **OPÇÕES** exibe versão
+e commit. A [rotina de publicação](docs/deployment/web.md) cobre verificação e restauração.
+
+| Documento | Conteúdo |
 |---|---|
-| [CLAUDE.md](CLAUDE.md) | Contexto do projeto para o Claude Code |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Setup, fluxo de trabalho e estilo de código |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Arquitetura atual e refatoração-alvo |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | Do protótipo ao produto (fases) |
-| [docs/superpowers/plans/README.md](docs/superpowers/plans/README.md) | Índice e estado de todos os planos |
-| [docs/codereviews/2026-07-13-fase-3-relatorio-final.md](docs/codereviews/2026-07-13-fase-3-relatorio-final.md) | Fechamento técnico do marco 3A–3C |
-| [docs/release/2.0.0-verification.md](docs/release/2.0.0-verification.md) | Evidências e gates do release 2.0.0 |
-| [docs/deployment/](docs/deployment/) | Publicar em Web · Desktop/Steam · Mobile |
-| [CHANGELOG.md](CHANGELOG.md) | Histórico de versões |
-
-## Build de produção
-
-```bash
-npm run build    # gera dist/ estático (~222 kB JS gzip no fechamento técnico da Fase 7C)
-npm run preview  # serve o build
-```
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Preparação e fluxo de desenvolvimento |
+| [CLAUDE.md](CLAUDE.md) | Convenções do repositório |
+| [Arquitetura](docs/ARCHITECTURE.md) | Simulação, animação, controle, IA e áudio |
+| [Roadmap](docs/ROADMAP.md) | Marcos e distribuição |
+| [Verificação da 3.0.0](docs/release/3.0.0-verification.md) | Testes, desempenho e limitações |
+| [Retomada](docs/RETOMADA.md) | Como reproduzir uma jogada e o que falta verificar em aparelhos físicos |
+| [Planos históricos](docs/superpowers/plans/README.md) | Fundação da versão 2.0 |
