@@ -926,6 +926,16 @@ function frame(now: number): void {
   // Menus/pausa/fim drenam bordas antigas sem entregá-las à simulação.
   if (!active) {
     input.consumeUntil(now);
+    if (!recovery.blocked && menu.roster) {
+      menu.roster.render(
+        renderer,
+        scene.environment,
+        visualDt,
+        effectiveAccessibility.motionProfile === 'reduced',
+      );
+      markCameraLayoutDirty();
+      return;
+    }
     if (!recovery.blocked && menu.replay?.frame(visualDt)) return;
     // A primeira cena aquece os shaders e mantém o fundo dos painéis. Enquanto ela
     // estiver congelada, o relógio e os controles continuam ativos sem redesenhar a arena.

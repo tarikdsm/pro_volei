@@ -50,6 +50,8 @@ export interface CosmeticMenuEntry {
 export class Menu {
   private root: HTMLElement;
   replay?: ReplayViewer;
+  roster?: import('./RosterView').RosterView;
+  private optionsPanel?: typeof import('./OptionsPanel').optionsPanel;
   difficulty: 0 | 1 | 2 = 1;
   format: 0 | 1 | 2 = 0;
   onPractice: (() => void) | null = null;
@@ -175,7 +177,8 @@ export class Menu {
             )
             .join('')}
         </div>
-        <button id="btn-cosmetics-back" class="ghost-btn">VOLTAR</button>
+        <div class="cosmetics-actions"><button id="btn-roster" class="ghost-btn">ELENCO 3D</button>
+        <button id="btn-cosmetics-back" class="ghost-btn">VOLTAR</button></div>
       </div>`;
     this.root.querySelectorAll<HTMLButtonElement>('.cosmetic-option').forEach((button) => {
       button.addEventListener('click', () => {
@@ -186,6 +189,24 @@ export class Menu {
         );
         this.showCosmetics(back, mode, button.dataset.id);
       });
+    });
+    const cast = this.root.querySelector('#btn-roster')!;
+    cast.addEventListener('click', () => {
+      const source = this.root.firstElementChild;
+      void import('./RosterView').then(
+        ({ RosterView }) => {
+          if (!cast.isConnected || !this.visible) return;
+          this.escapeAction = () => {
+            this.showCosmetics(back, mode);
+            this.restoreFocus('#btn-roster');
+          };
+          const shirt =
+            this.cosmetics.find((entry) => entry.category === 'uniform' && entry.selected)?.id ??
+            'uniform.base';
+          this.roster = new RosterView(this.root, shirt, this.escapeAction);
+        },
+        () => this.showLoadFailure(source),
+      );
     });
     this.root.querySelector('#btn-cosmetics-back')!.addEventListener('click', () => {
       this.escapeAction();
@@ -264,6 +285,18 @@ export class Menu {
     confirmReset = false,
     focusTarget?: string,
   ): void {
+    if (!this.optionsPanel) {
+      const source = this.root.firstElementChild;
+      void import('./OptionsPanel').then(
+        ({ optionsPanel }) => {
+          this.optionsPanel = optionsPanel;
+          if (this.visible && this.root.firstElementChild === source)
+            this.showOptions(back, mode, confirmReset, focusTarget);
+        },
+        () => this.showLoadFailure(source),
+      );
+      return;
+    }
     this.clearCountdown();
     const preferences = this.preferences;
     if (!preferences) return;
@@ -281,56 +314,7 @@ export class Menu {
     };
     this.escapeAction = goBack;
     this.root.style.display = 'flex';
-    this.root.innerHTML = `
-      <div class="panel options-panel">
-        <h1 class="endtitle">OPÇÕES</h1>
-        <p class="tagline">preferências aplicadas e salvas imediatamente</p>
-        <div class="options-grid">
-          ${preferenceChoices('COR', 'colorPreset', preferences.colorPreset, [
-            ['default', 'Padrão'],
-            ['protan-deutan', 'Protan/Deutan'],
-            ['tritan', 'Tritan'],
-          ])}
-          ${preferenceChoices('CONTRASTE', 'highContrast', String(preferences.highContrast), [
-            ['false', 'Padrão'],
-            ['true', 'Alto'],
-          ])}
-          ${preferenceChoices('HUD', 'hudScale', String(preferences.hudScale), [
-            ['0.85', '85%'],
-            ['1', '100%'],
-            ['1.15', '115%'],
-          ])}
-          ${preferenceChoices('TIMING HUMANO', 'timingAssist', preferences.timingAssist, [
-            ['normal', 'Normal'],
-            ['wide', 'Amplo'],
-          ])}
-          <section class="option-section toggles-section">
-            <h2>ACESSIBILIDADE</h2>
-            ${togglePreference('Movimento reduzido', 'reducedMotion', preferences.reducedMotion)}
-            ${togglePreference('Shake e câmera dinâmica', 'shakeEnabled', preferences.shakeEnabled)}
-            ${togglePreference('Slow-motion / replay', 'replayEnabled', preferences.replayEnabled)}
-            ${togglePreference('Legendas de áudio', 'captionsEnabled', preferences.captionsEnabled)}
-            ${togglePreference('Vibração', 'hapticsEnabled', preferences.hapticsEnabled)}
-          </section>
-          <section class="option-section audio-section">
-            <h2>ÁUDIO</h2>
-            ${audioSlider('Master', 'master', preferences.audio.master)}
-            ${audioSlider('Efeitos', 'effects', preferences.audio.effects)}
-            ${audioSlider('Torcida', 'crowd', preferences.audio.crowd)}
-            ${audioSlider('Música', 'music', preferences.audio.music)}
-          </section>
-        </div>
-        <div class="reset-progress">
-          ${
-            confirmReset
-              ? `<p role="alert">Apagar Copa, estatísticas e recompensas? Suas opções serão preservadas.</p>
-                 <div class="inline-confirm"><button id="btn-reset-confirm" class="danger-btn">CONFIRMAR RESET</button><button id="btn-reset-cancel" class="ghost-btn">CANCELAR</button></div>`
-              : '<button id="btn-reset" class="danger-btn">RESETAR PROGRESSO</button>'
-          }
-        </div>
-        <button id="btn-options-back" class="ghost-btn">VOLTAR</button>
-        <p id="release-metadata" class="release-metadata" aria-label="Versão do jogo"></p>
-      </div>`;
+    this.root.innerHTML = this.optionsPanel(preferences, confirmReset, escapeHtml);
 
     this.root
       .querySelector('#release-metadata')
@@ -515,7 +499,18 @@ export class Menu {
     });
   }
 
+  private showLoadFailure(source: Element | null): void {
+    if (!source?.isConnected || source.querySelector('.load-failure')) return;
+    const error = document.createElement('p');
+    error.className = 'load-failure';
+    error.setAttribute('role', 'alert');
+    error.textContent = 'Não foi possível abrir esta tela. Conecte-se e tente de novo.';
+    source.prepend(error);
+  }
+
   private clearCountdown(): void {
+    this.roster?.dispose();
+    this.roster = undefined;
     this.replay?.close();
     if (this.countdownId !== null) {
       clearInterval(this.countdownId);
@@ -670,34 +665,6 @@ export class Menu {
   get visible(): boolean {
     return this.root.style.display !== 'none';
   }
-}
-
-function preferenceChoices(
-  label: string,
-  key: string,
-  selected: string,
-  values: readonly (readonly [string, string])[],
-): string {
-  return `<section class="option-section">
-    <h2>${escapeHtml(label)}</h2>
-    <div class="option-buttons">
-      ${values
-        .map(
-          ([value, name]) =>
-            `<button data-pref="${key}" data-value="${value}" class="${value === selected ? 'sel' : ''}" aria-pressed="${value === selected}">${escapeHtml(name)}</button>`,
-        )
-        .join('')}
-    </div>
-  </section>`;
-}
-
-function togglePreference(label: string, key: string, enabled: boolean): string {
-  return `<button class="toggle-option ${enabled ? 'sel' : ''}" data-pref="${key}" data-value="${!enabled}" aria-pressed="${enabled}"><span>${escapeHtml(label)}</span><strong>${enabled ? 'LIGADO' : 'DESLIGADO'}</strong></button>`;
-}
-
-function audioSlider(label: string, channel: keyof AudioSettings, value: number): string {
-  const percentage = Math.round(value * 100);
-  return `<label class="audio-slider"><span>${escapeHtml(label)}</span><input type="range" min="0" max="100" step="1" value="${percentage}" data-audio="${channel}" aria-label="Volume ${escapeHtml(label)}"><output>${percentage}%</output></label>`;
 }
 
 function rewardLabel(rewardId: string): string {
