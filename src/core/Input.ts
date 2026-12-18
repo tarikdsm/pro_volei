@@ -18,6 +18,7 @@ export class Input implements InputSink {
     private readonly now: () => number = () => performance.now(),
   ) {
     target.addEventListener('keydown', (event) => {
+      if (event.defaultPrevented) return;
       if (this.keyboard.keyDown(event.code, event.repeat, this.now())) event.preventDefault();
     });
     target.addEventListener('keyup', (event) => {
@@ -28,6 +29,10 @@ export class Input implements InputSink {
 
   consumeUntil(atMs: number): InputFrame {
     return this.hub.consumeUntil(atMs);
+  }
+
+  setCursor(cursor: ScreenAxis | null, atMs: number): void {
+    this.hub.setCursor(cursor, atMs);
   }
 
   setMove(source: InputSource, axis: ScreenAxis, atMs: number): void {

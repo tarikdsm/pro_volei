@@ -4,7 +4,8 @@ import type { CosmeticCategory } from '../platform/save/SaveSchema';
 import type { Preferences } from '../platform/save/SaveSchema';
 import type { AudioSettings } from '../core/audio/AudioSettings';
 import { RELEASE_METADATA } from '../platform/ReleaseMetadata';
-import { bindMenuFocusNavigation } from './MenuFocusNavigator';
+import type { PadCommand } from '../core/input/GamepadInput';
+import { bindMenuFocusNavigation, navigatePad } from './MenuFocusNavigator';
 
 export type PreferencePatch = Partial<Omit<Preferences, 'audio'>> & {
   readonly audio?: Partial<AudioSettings>;
@@ -74,6 +75,10 @@ export class Menu {
     parent.appendChild(this.root);
     bindMenuFocusNavigation(this.root, () => this.escapeAction());
     this.showTitle();
+  }
+
+  padCommand(command: PadCommand): void {
+    navigatePad(this.root, command, this.escapeAction);
   }
 
   showTitle(): void {

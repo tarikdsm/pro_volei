@@ -1,4 +1,4 @@
-export type InputSource = 'keyboard' | 'touch';
+export type InputSource = 'keyboard' | 'touch' | 'mouse' | 'gamepad';
 
 export interface ScreenAxis {
   readonly right: number;
@@ -15,6 +15,7 @@ export interface ActionEdge {
 }
 
 export type InputCancelReason =
+  | 'disconnect'
   | 'blur'
   | 'pause'
   | 'portrait'
@@ -31,6 +32,7 @@ export interface InputCancellation {
 }
 
 export interface InputFrame {
+  readonly cursor?: ScreenAxis;
   readonly sampledAtMs: number;
   readonly screenAxis: ScreenAxis;
   readonly actionDown: boolean;

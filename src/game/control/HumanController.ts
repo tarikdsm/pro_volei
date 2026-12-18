@@ -15,6 +15,7 @@ import {
 } from './ActionControl';
 import type { ActionContext, ActionIntent } from './ActionIntent';
 import type { ControlFrame } from './ControlFrame';
+import { courtDirection } from './courtDirection';
 import { HumanAutoControl } from './HumanAutoControl';
 import { humanContactQuality } from './timing';
 import {
@@ -54,6 +55,7 @@ export class HumanController {
   private activeToken: number | null = null;
   private activeContext: ActionContext | null = null;
   private nextServeToken = -1;
+  private previousTarget?: ControlFrame['courtTarget'];
   private lastFrame: ControlFrame | null = null;
   private lastRequest: ActionControlRequest | null = null;
   private consumedContactIntent: ActionIntent | null = null;
@@ -275,9 +277,14 @@ export class HumanController {
       .at(-1);
     if (latestCancellation) this.cancelPendingAction(latestCancellation.reason, ctx);
 
-    const axis = frame.courtAxis;
     this.refreshAutoSelection(ctx);
-    this.updateMovementAndAim(dt, axis, ctx);
+    const target = frame.courtTarget !== this.previousTarget ? frame.courtTarget : undefined;
+    if (target && this.controlled) {
+      const origin =
+        this.ctl === 'attack' || this.ctl === 'serve' ? { x: 5, z: 0 } : this.controlled.pos;
+      frame = { ...frame, courtAxis: courtDirection(origin, target) };
+    }
+    this.updateMovementAndAim(dt, frame.courtAxis, ctx, target);
 
     const request = this.currentRequest(ctx);
     if (!request) return;
@@ -418,6 +425,7 @@ export class HumanController {
     if (token === this.activeToken && context === this.activeContext) return;
     this.actionControl.cancel('plan-changed');
     this.clearResolvedIntent();
+    this.previousTarget = this.lastFrame?.courtTarget ?? this.previousTarget;
     this.activeToken = token;
     this.activeContext = context;
     this.lastFrame = null;
@@ -530,6 +538,7 @@ export class HumanController {
     dt: number,
     axis: ControlFrame['courtAxis'],
     ctx: MechanicsCtx,
+    target?: ControlFrame['courtTarget'],
   ): void {
     const plan = ctx.rally.plan;
     if (
@@ -548,7 +557,17 @@ export class HumanController {
       plan.side === TeamSide.HOME &&
       !plan.done
     ) {
-      const selectedZone = axis.z < -0.35 ? 0 : axis.z > 0.35 ? 2 : this.chosenZone;
+      const selectedZone = target
+        ? target.z < -1.5
+          ? 0
+          : target.z > 1.5
+            ? 2
+            : 1
+        : axis.z < -0.35
+          ? 0
+          : axis.z > 0.35
+            ? 2
+            : this.chosenZone;
       if (selectedZone !== this.chosenZone) {
         this.chosenZone = selectedZone;
         ctx.hooks.zoneHint(selectedZone);
@@ -556,12 +575,12 @@ export class HumanController {
     }
 
     if (this.ctl === 'serve' && this.controlled) {
-      this.aim.x = clamp(this.aim.x + axis.x * dt * 5, 1.2, 8.6);
-      this.aim.z = clamp(this.aim.z + axis.z * dt * 5, -4.2, 4.2);
+      this.aim.x = clamp(target?.x ?? this.aim.x + axis.x * dt * 5, 1.2, 8.6);
+      this.aim.z = clamp(target?.z ?? this.aim.z + axis.z * dt * 5, -4.2, 4.2);
       ctx.hooks.effects.showAim(this.aim);
     } else if (this.ctl === 'attack' && this.controlled && plan && !plan.done) {
-      this.aim.x = clamp(this.aim.x + axis.x * dt * 6, 1, 8.6);
-      this.aim.z = clamp(this.aim.z + axis.z * dt * 6, -4.2, 4.2);
+      this.aim.x = clamp(target?.x ?? this.aim.x + axis.x * dt * 6, 1, 8.6);
+      this.aim.z = clamp(target?.z ?? this.aim.z + axis.z * dt * 6, -4.2, 4.2);
       ctx.hooks.effects.showAim(this.aim);
     } else if (this.ctl === 'block' && this.controlled && plan) {
       const route = this.autoControl.blockRoute(axis, plan, this.controlled);
@@ -583,8 +602,7 @@ export class HumanController {
     if (!this.controlled || intent.context !== 'serve') return;
 
     const target = this.aim.clone();
-    target.x = clamp(target.x + intent.direction.x * 1.2, 1.2, 10.8);
-    target.z = clamp(target.z + intent.direction.z * 1.4, -4.8, 4.8);
+
     let clearance =
       lerp(SERVE_TUNING.clearanceHi, SERVE_TUNING.clearanceLo, intent.power) *
       ctx.random.contact.range(SERVE_TUNING.clearanceJitter[0], SERVE_TUNING.clearanceJitter[1]);

@@ -31,3 +31,33 @@ export function bindMenuFocusNavigation(root: HTMLElement, onEscape: () => void)
   document.addEventListener('keydown', listener);
   return () => document.removeEventListener('keydown', listener);
 }
+
+/** Navegação sem sintetizar teclas, para não vazar comandos do menu para o rally. */
+export function navigatePad(
+  root: HTMLElement,
+  command: import('../core/input/GamepadInput').PadCommand,
+  back: () => void,
+): void {
+  if (command === 'back' || command === 'pause') return back();
+  const controls = Array.from(
+    root.querySelectorAll<HTMLElement>('button:enabled, input:enabled'),
+  ).filter((control) => control.offsetParent !== null);
+  if (!controls.length) return;
+  const current = controls.indexOf(document.activeElement as HTMLElement);
+  const focused = controls[current];
+  const primary = root.querySelector<HTMLElement>('.big-btn:enabled') ?? controls[0];
+  if (command === 'confirm') {
+    (focused ?? primary).click();
+    return;
+  }
+  if (focused instanceof HTMLInputElement && (command === 'left' || command === 'right')) {
+    if (command === 'left') focused.stepDown(5);
+    else focused.stepUp(5);
+    focused.dispatchEvent(new Event('input', { bubbles: true }));
+    return;
+  }
+  const delta = command === 'left' || command === 'up' ? -1 : 1;
+  const next =
+    current < 0 ? primary : controls[(current + delta + controls.length) % controls.length];
+  next.focus();
+}

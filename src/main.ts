@@ -8,6 +8,9 @@ import { Referee } from './world/Referee';
 import { Effects } from './systems/Effects';
 import { CameraDirector } from './systems/CameraDirector';
 import { Match, type MatchStats } from './game/Match';
+import { CursorProjection } from './systems/camera/CursorProjection';
+import { GamepadInput } from './core/input/GamepadInput';
+import { bindMouse } from './core/input/MouseInput';
 import { Input } from './core/Input';
 import { AudioEngine } from './core/AudioEngine';
 import { HUD } from './ui/HUD';
@@ -155,7 +158,7 @@ scene.add(court.group, arena.group, crowd.group, referee.group, effects.group);
 // ---------- tiers de qualidade (§10.1) ----------
 // Tier inicial por capacidade (touch = médio); ?tier=0|1|2 força em DEV/?debug para testes.
 const tierParam = debugEnabled
-  ? Number(new URLSearchParams(location.search).get('tier'))
+  ? Number(new URLSearchParams(location.search).get('tier') ?? Number.NaN)
   : Number.NaN;
 const forcedTier =
   Number.isInteger(tierParam) && tierParam >= 0 && tierParam < QUALITY_TIERS.length;
@@ -198,7 +201,18 @@ const audio = new AudioEngine(initialSave.preferences.audio, () =>
 );
 bindAudioUnlock(document, audio);
 const haptics = new Haptics();
-const feedback = new PresentationFeedback([effects, audio, haptics]);
+const cursorProjection = new CursorProjection();
+const pad = new GamepadInput(input, (command) => {
+  if (recovery.blocked) return;
+  if (appState === 'playing' && !portraitBlocked) {
+    if (command === 'pause') togglePause();
+    return;
+  }
+  if (command === 'confirm' && appState === 'title') audio.init();
+  menu.padCommand(command);
+});
+window.addEventListener('blur', () => pad.reset());
+const feedback = new PresentationFeedback([effects, audio, haptics, pad]);
 const hud = new HUD(app, isTouch);
 audio.setCaptionSink(({ text, durationMs }) => hud.caption(text, durationMs));
 hud.setScale(initialSave.preferences.hudScale);
@@ -305,6 +319,8 @@ function slowMo(scale: number, dur: number): void {
 
 // ---------- estado do app (título → jogo → pausa → fim) ----------
 let appState: AppState = 'title';
+const isPlaying = () => appState === 'playing' && !portraitBlocked && !recovery.blocked;
+const resetMouse = bindMouse(renderer.domElement, input, isPlaying, togglePause);
 let pwaCoordinator: PwaCoordinator | null = null;
 function activatePwaUpdateIfSafe(): void {
   pwaCoordinator?.activateUpdateIfSafe();
@@ -470,6 +486,7 @@ function applyPreferences(): void {
       : null,
   );
   if (!effectiveAccessibility.captionsEnabled) hud.caption('', 0);
+  pad.setHaptics(effectiveAccessibility.hapticsEnabled);
   haptics.setEnabled(effectiveAccessibility.hapticsEnabled);
   match.setHumanTimingToleranceScale(effectiveAccessibility.timingToleranceScale);
   document.documentElement.dataset.colorPreset = preferences.colorPreset;
@@ -626,6 +643,8 @@ function togglePause(): void {
 }
 
 function cancelGameplayInput(reason: 'pause' | 'portrait' | 'recovery'): void {
+  resetMouse();
+  pad.reset();
   if (touch) touch.cancel(reason);
   else input.cancel(reason);
   match.cancelPendingAction(reason);
@@ -705,14 +724,24 @@ function frame(now: number): void {
   lastPresentationNow = Math.max(lastPresentationNow, now);
 
   // só o estado 'playing' avança a partida; título/pausa/fim congelam o tempo de jogo
-  const active = appState === 'playing' && !portraitBlocked && !recovery.blocked;
+  pad.poll(now, isPlaying(), document.hasFocus() && !recovery.blocked);
+  const gamepadLayout = pad.layout ?? '';
+  if (document.body.dataset.gamepad !== gamepadLayout)
+    document.body.dataset.gamepad = gamepadLayout;
+  const active = isPlaying();
   const cameraBasis = director.inputBasis();
   const simulationFrame = fixedStepRunner.advance(now, {
     paused: !active,
     onDiscard: discardStalledInput,
     onTick: (ticket) => {
       const inputFrame = input.consumeUntil(ticket.inputThroughMs);
+      if (
+        inputFrame.actionEdges.some((edge) => edge.kind === 'press' && edge.source !== 'gamepad')
+      ) {
+        pad.useOtherDevice();
+      }
       const controlFrame = {
+        courtTarget: cursorProjection.project(inputFrame.cursor, director.camera),
         ...inputFrame,
         simulationTick: ticket.tick,
         courtAxis: mapScreenToCourt(inputFrame.screenAxis, cameraBasis),

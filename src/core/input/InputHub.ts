@@ -8,7 +8,7 @@ import type {
   ScreenAxis,
 } from './InputFrame';
 
-const SOURCES: readonly InputSource[] = ['keyboard', 'touch'];
+const SOURCES: readonly InputSource[] = ['keyboard', 'touch', 'gamepad', 'mouse'];
 const NEUTRAL_AXIS: ScreenAxis = Object.freeze({ right: 0, up: 0 });
 // DOMHighResTimeStamp e cutoffs calculados podem divergir por ruído sub-nanossegundo.
 const CLOCK_EPSILON_MS = 1e-7;
@@ -47,7 +47,12 @@ interface CancelActionEvent extends TimedEventBase {
   readonly reason: InputCancelReason;
 }
 
-type InputEvent = MoveEvent | ActionEvent | CancelEvent | CancelActionEvent;
+interface CursorEvent extends TimedEventBase {
+  readonly type: 'cursor';
+  readonly cursor: ScreenAxis | null;
+}
+
+type InputEvent = CursorEvent | MoveEvent | ActionEvent | CancelEvent | CancelActionEvent;
 
 function normalizeAxis(axis: ScreenAxis): ScreenAxis {
   if (!Number.isFinite(axis.right) || !Number.isFinite(axis.up)) return NEUTRAL_AXIS;
@@ -72,8 +77,14 @@ export class InputHub implements InputSink {
     SOURCES.map((source) => [source, this.createSourceState()]),
   );
   private readonly pending: InputEvent[] = [];
+  private cursor: ScreenAxis | null = null;
   private nextSequence = 0;
   private lastConsumedAtMs = Number.NEGATIVE_INFINITY;
+
+  setCursor(cursor: ScreenAxis | null, atMs: number): void {
+    this.assertEventTime(atMs);
+    this.pending.push({ type: 'cursor', cursor, atMs, sequence: this.nextSequence++ });
+  }
 
   setMove(source: InputSource, axis: ScreenAxis, atMs: number): void {
     this.assertEventTime(atMs);
@@ -136,9 +147,11 @@ export class InputHub implements InputSink {
 
     if (consumedCount > 0) this.pending.splice(0, consumedCount);
 
+    const axis = this.currentAxis();
     return Object.freeze({
+      ...(this.cursor && axis === NEUTRAL_AXIS ? { cursor: this.cursor } : {}),
       sampledAtMs: atMs,
-      screenAxis: this.currentAxis(),
+      screenAxis: axis,
       actionDown: this.isActionDown(),
       actionEdges: Object.freeze(actionEdges),
       cancellations: Object.freeze(cancellations),
@@ -150,7 +163,12 @@ export class InputHub implements InputSink {
     actionEdges: ActionEdge[],
     cancellations: InputCancellation[],
   ): void {
+    if (event.type === 'cursor') {
+      this.cursor = event.cursor;
+      return;
+    }
     if (event.type === 'move') {
+      if (event.axis !== NEUTRAL_AXIS) this.cursor = null;
       const state = this.stateFor(event.source);
       if (sameAxis(state.axis, event.axis)) return;
       state.axis = event.axis;
@@ -159,6 +177,7 @@ export class InputHub implements InputSink {
       return;
     }
 
+    if (event.type === 'cancel') this.cursor = null;
     if (event.type === 'cancel' || event.type === 'cancel-action') {
       for (const source of SOURCES) {
         const state = this.stateFor(source);
