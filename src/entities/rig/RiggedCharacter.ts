@@ -68,6 +68,7 @@ export class RiggedCharacter implements CharVisual {
   private idleClock = 0;
   private celebrationY = 0;
   private readonly phaseSeed: number;
+  private cheerTurn = 0;
 
   // Locomoção direcional (Fase 4B); sem setPlanarMotion cai no legado moveSpeed-para-frente.
   private planarForward = 0;
@@ -195,6 +196,10 @@ export class RiggedCharacter implements CharVisual {
     this.lookActive = false;
   }
 
+  setCheerTurn(yaw: number): void {
+    this.cheerTurn = yaw;
+  }
+
   setAction(action: CharAction): void {
     if (this.action !== action) {
       this.action = action;
@@ -241,7 +246,10 @@ export class RiggedCharacter implements CharVisual {
       p.lShX += bob;
       p.rShX -= bob;
     }
-    this.celebrationY = p.bounceY;
+    const cheering = this.action === 'celebrate' && this.jumpY <= 0;
+    const turn = cheering ? this.cheerTurn : 0;
+    this.body.rotation.y += (turn - this.body.rotation.y) * (1 - Math.exp(-10 * dt));
+    this.celebrationY = cheering ? p.bounceY : 0;
     this.presentJump(this.jumpY);
     const j = this.rig.joints;
     const l = 1 - Math.exp(-16 * dt);

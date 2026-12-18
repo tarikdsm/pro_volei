@@ -38,6 +38,8 @@ export const CAMERA_FEEL = {
   shakeTouchPixels: 8,
   shakeFrequency: 45,
   spikeAnticipationSeconds: 0.35,
+  pointHold: 0.21,
+  pointDistance: 3.72,
 } as const;
 
 // Nº máximo de pontos do rastro luminoso da bola (capacidade do ring buffer).

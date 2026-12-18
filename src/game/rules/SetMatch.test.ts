@@ -174,8 +174,8 @@ function makeFake(o: FakeOpts = {}) {
 
   // times falsos por lado: só o que awardPoint/endSet usam (rotate/celebrate/deject)
   const teams = {
-    [TeamSide.HOME]: { rotate: vi.fn(), celebrate: vi.fn(), deject: vi.fn() },
-    [TeamSide.AWAY]: { rotate: vi.fn(), celebrate: vi.fn(), deject: vi.fn() },
+    [TeamSide.HOME]: { rotate: vi.fn(), celebrate: vi.fn(), deject: vi.fn(), server: vi.fn() },
+    [TeamSide.AWAY]: { rotate: vi.fn(), celebrate: vi.fn(), deject: vi.fn(), server: vi.fn() },
   };
 
   const ball = {

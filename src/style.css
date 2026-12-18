@@ -149,6 +149,30 @@ body,
 #banner.show {
   animation: bannerIn 2.2s cubic-bezier(0.2, 1.4, 0.4, 1) forwards;
 }
+#banner.highlight {
+  top: 82%;
+  padding: 0.5em 1.7em;
+  background: linear-gradient(100deg, #061935f5, #031633d9);
+  border-left: 5px solid #ffdc31;
+  border-radius: 2px 6px 6px 2px;
+  white-space: nowrap;
+}
+#banner.highlight.show {
+  animation-duration: 1.32s;
+}
+#banner.highlight #banner-text {
+  font-size: clamp(22px, 5.2vh, 52px);
+  line-height: 1;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+}
+#banner.highlight #banner-sub {
+  font-family: var(--display);
+  font-size: clamp(13px, 2.5vh, 24px);
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+  white-space: pre;
+}
 @keyframes bannerIn {
   0% {
     opacity: 0;

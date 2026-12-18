@@ -13,6 +13,7 @@ import { BASE_SLOTS, COLORS, POINT_TIMING, PLAYER, TeamSide, SETTER_SPOT } from 
 import { initialSlots, rotateSlots } from './rules/rotation';
 import { lerp, lerpAngle } from '../core/math3d';
 import { advancePlanarMotion } from './control/kinematics';
+import { turnToTeam, type PointHighlight } from './camera/pointHighlight';
 
 // Atleta: casca lógica sobre o personagem visual — movimento, pulo, ação com duração.
 export class Athlete {
@@ -340,8 +341,11 @@ export class Team {
     return best ?? this.frontRow()[0];
   }
 
-  celebrate(): void {
-    for (const a of this.athletes) a.act('celebrate', POINT_TIMING.celebration);
+  celebrate(focus?: PointHighlight): void {
+    for (const a of this.athletes) {
+      a.act('celebrate', POINT_TIMING.celebration);
+      a.char.setCheerTurn?.(turnToTeam(a, focus));
+    }
   }
 
   deject(): void {

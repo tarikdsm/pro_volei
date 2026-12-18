@@ -9,6 +9,7 @@ import {
   type SetScoringFormat,
 } from '../../core/constants';
 import type { BallSimulationPort } from '../simulation/BallSimulationPort';
+import { pointHighlight } from '../camera/pointHighlight';
 import { Team } from '../Team';
 import { RallyState } from '../RallyState';
 import type { MatchHooks as Hooks, MatchStats } from '../ports/MatchHooks';
@@ -109,12 +110,16 @@ export function awardPoint(
   ctx.emitTelemetry({ type: 'rally-end', winner, cause, touches: ctx.rally.rallyTouches });
 
   // banners com personalidade
-  let text = winner === TeamSide.HOME ? 'PONTO SEU!' : 'PONTO DO CPU';
+  let text = winner === TeamSide.HOME ? 'PONTO SEU!' : 'PONTO DA CPU';
   if (ace) {
-    text = winner === TeamSide.HOME ? '🔥 ACE!' : 'ACE DO CPU';
+    text = winner === TeamSide.HOME ? 'ACE!' : 'ACE DA CPU';
     if (winner === TeamSide.HOME) ctx.stats.aces++;
   } else if (ctx.rally.rallyTouches >= 8) text = `QUE RALLY! ${ctx.rally.rallyTouches} toques`;
-  ctx.hooks.banner(text, reason);
+  const team = ctx.teamOf(winner);
+  const scorer = ace ? team.server() : ctx.rally.lastToucher;
+  const highlight =
+    scorer?.side === winner ? pointHighlight(scorer, team.athletes, ctx.rally.lastKind) : undefined;
+  ctx.hooks.banner(text, reason, highlight);
 
   ctx.hooks.audio.whistleLong();
   ctx.hooks.audio.scoreJingle(winner === TeamSide.HOME);
@@ -122,9 +127,9 @@ export function awardPoint(
   if (winner === TeamSide.HOME) ctx.hooks.audio.applause(1.4);
   ctx.hooks.referee.signalPoint(winner);
   ctx.hooks.crowd.excite(winner === TeamSide.HOME ? 1 : 0.55);
-  ctx.hooks.camera.setMode('point', { side: winner });
+  ctx.hooks.camera.setMode('point', { side: winner, highlight });
 
-  ctx.teamOf(winner).celebrate();
+  team.celebrate(highlight);
   ctx.teamOf(otherSide(winner)).deject();
 
   // troca de saque + rodízio

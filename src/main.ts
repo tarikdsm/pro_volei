@@ -356,7 +356,7 @@ let lastCupResult: CupResultView | null = null;
 const matchBall = new Ball();
 const match = new Match(
   {
-    banner: (t, s) => hud.banner(t, s),
+    banner: (t, s, highlight) => hud.banner(t, s, highlight),
     hint: (t) => {
       hud.hint(t);
       markCameraLayoutDirty();

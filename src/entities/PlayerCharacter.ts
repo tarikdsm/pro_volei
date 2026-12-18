@@ -52,6 +52,7 @@ export interface CharVisual {
   setAction(a: CharAction): void;
   update(dt: number): void;
   presentJump?(jumpY: number): void;
+  setCheerTurn?(yaw: number): void;
   /** Locomoção direcional no referencial da atleta (m/s; frente/esquerda positivos). */
   setPlanarMotion?(forward: number, lateral: number, braking: boolean): void;
   /** Alvo de contato no referencial do root; a implementação expira após `inSeconds`. */

@@ -1,4 +1,4 @@
-// Porta fiel das 12 poses paramétricas do humanoide legado (PlayerCharacter.update) para o rig.
+// Poses paramétricas da atleta, no referencial das juntas do rig.
 // Diferença deliberada: o balanço do idle usa um relógio acumulado por dt (determinístico),
 // não performance.now() — apresentação avança somente pelo dt recebido (pausa/slow-mo corretos).
 import type { CharAction } from '../PlayerCharacter';
@@ -303,21 +303,43 @@ export function poseFor(
       break;
     }
     case 'celebrate': {
-      const bounce = Math.abs(Math.sin(t * 6));
-      p.torsoPitch = -0.12;
-      p.lShX = 2.9;
-      p.rShX = 2.9;
-      p.lShZ = -0.45;
-      p.rShZ = 0.45;
-      p.lElX = -0.25;
-      p.rElX = -0.25;
-      p.bounceY = bounce * 0.22;
+      // Uma impulsão curta, seguida de uma aterrissagem. O número da camisa
+      // varia o instante e o gesto sem consumir a aleatoriedade da partida.
+      const style = Math.round(phaseSeed / 0.7) % 3;
+      const s = t - (0.08 + 0.065 * Math.sin(phaseSeed * 2));
+      const lift = ease01(phase(s, 0, 0.38));
+      const pull = ease01(phase(s, 0.43, 0.73));
+      const settle = ease01(phase(s, 1.1, 1.58));
+      const flight = phase(s, 0.13, 0.51);
+      const hop = 4 * flight * (1 - flight);
+      const load = Math.max(0, 1 - Math.abs(s - 0.08) / 0.14);
+      const land = Math.max(0, 1 - Math.abs(s - 0.56) / 0.14);
+      p.bounceY = (style === 1 ? 0.04 : 0.17) * hop;
+      p.torsoPitch = 0.23 * (load + land) - 0.095 * lift + 0.17 * pull;
+      p.torsoYaw = Math.sin(phaseSeed) * (lift - 0.8 * pull) * 0.35;
+      p.headPitch = -0.15 * lift + 0.16 * pull;
+      p.hips = 0.12 + 0.24 * (load + land);
+      p.knees = -0.16 - 0.51 * (load + land) - 0.25 * hop;
+      p.lHipZ = 0.095;
+      p.rHipZ = -0.095;
+      // Duas mãos ao alto, braços abertos ou punho direito puxado ao peito.
+      const raise = lift * (1 - 0.86 * settle);
+      const pump = pull * (1 - settle);
+      p.lShX = 0.28 + (style === 0 ? 2.42 : 0.55) * raise - (style === 0 ? 1.06 : 0.24) * pump;
+      p.rShX = 0.28 + (style === 1 ? 0.74 : 2.48) * raise - (style === 1 ? 0.28 : 1.34) * pump;
+      p.lShZ = (style === 1 ? 1.12 : 0.44) * raise;
+      p.rShZ = -p.lShZ;
+      p.lElX = -0.26 - 0.69 * pump;
+      p.rElX = -0.25 - (style === 2 ? 1.48 : 0.65) * pump;
       break;
     }
     case 'dejected': {
-      const k = ease01(t * 3);
-      p.torsoPitch = 0.55 * k;
-      p.headPitch = 0.5 * k;
+      const k = ease01(t * 2.5 - 0.24 * Math.cos(phaseSeed)) * (1 - 0.72 * phase(t, 0.88, 1.46));
+      p.torsoPitch = (0.31 + 0.21 * Math.cos(phaseSeed * 3)) * k;
+      p.torsoYaw = 0.27 * Math.sin(phaseSeed) * k;
+      p.headPitch = 0.32 * k;
+      p.lShZ = 0.14;
+      p.rShZ = -0.14;
       p.lShX = 0.15;
       p.rShX = 0.15;
       p.lElX = -0.1;

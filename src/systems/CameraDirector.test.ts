@@ -112,6 +112,33 @@ describe('CameraDirector — offset pré-alocado do screen shake (B10)', () => {
     expect(a.camera.position.y).toBeCloseTo(6.4, 5);
   });
 
+  it('segura a queda antes do corte para o ponto e respeita movimento reduzido', () => {
+    const highlight = {
+      x: -1,
+      z: 2.3,
+      side: 0,
+      kind: 'spike',
+      yaw: -Math.PI / 2,
+      index: 3,
+    } as const;
+    for (const motion of ['full', 'reduced'] as const) {
+      const d = new CameraDirector(16 / 9, motion);
+      d.setMode('serveAway', { cut: true });
+      const start = d.camera.position.clone();
+      d.setMode('point', { side: 0, highlight });
+      for (let i = 0; i < 11; i++) d.update(1 / 60);
+      if (motion === 'full') expect(d.camera.position.distanceTo(start)).toBeCloseTo(0);
+      for (let i = 0; i < 6; i++) d.update(1 / 60);
+      const { look } = d.presentationSnapshot();
+      if (motion === 'full') {
+        expect(look.x).toBeCloseTo(highlight.x);
+        expect(look.z).toBeCloseTo(highlight.z);
+      } else {
+        expect(look.z).toBeCloseTo(0);
+      }
+    }
+  });
+
   it('perfil reduzido zera shake, FOV e órbita decorativa', () => {
     const d = new CameraDirector(16 / 9, 'reduced');
     d.setMode('point', { cut: true, side: 0 });

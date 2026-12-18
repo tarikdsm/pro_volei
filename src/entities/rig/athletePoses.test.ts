@@ -37,6 +37,16 @@ describe('easings', () => {
 });
 
 describe('poseFor', () => {
+  it('varia o gesto por camisa e absorve o salto antes do próximo saque', () => {
+    const poses = [0, 0.7, 1.4].map((seed) => poseFor('celebrate', 0.43, 0, 0, seed));
+    expect(poses[0].lShX).toBeGreaterThan(2.4);
+    expect(poses[1].lShZ).toBeGreaterThan(0.95);
+    expect(poses[2].rShX).toBeGreaterThan(poses[2].lShX + 1);
+    for (let i = 0; i < 12; i++) {
+      expect(poseFor('celebrate', 0, 0, 0, i * 0.7).bounceY).toBe(0);
+      expect(poseFor('celebrate', 0.8, 0, 0, i * 0.7).bounceY).toBe(0);
+    }
+  });
   it('todas as ações produzem valores finitos em toda a duração', () => {
     for (const action of ACTIONS) {
       for (let t = 0; t <= 1.2; t += 0.05) {

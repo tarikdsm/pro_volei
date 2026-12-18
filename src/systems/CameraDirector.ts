@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { dampV3, clamp } from '../core/math3d';
 import { CAMERA_FEEL, TeamSide, sideSign } from '../core/constants';
 import type { CamMode } from '../game/camera/CameraMode';
+import type { PointHighlight } from '../game/camera/pointHighlight';
 export { camModeForTouch } from '../game/camera/CameraMode';
 export type { CamMode } from '../game/camera/CameraMode';
 import type { CameraGroundBasis } from '../core/input/CameraSpaceMapper';
@@ -32,6 +33,7 @@ export class CameraDirector {
   private fovKickAge = Number.POSITIVE_INFINITY;
   private orbitT = 0;
   private pointSide: TeamSide = TeamSide.HOME;
+  private highlight?: PointHighlight;
   private inputRight = new THREE.Vector3();
   private inputUp = new THREE.Vector3();
   private lastInputBasis: CameraGroundBasis = {
@@ -82,9 +84,13 @@ export class CameraDirector {
     return this.motionProfile === 'full' && this.shakeEnabled;
   }
 
-  setMode(mode: CamMode, opts?: { cut?: boolean; side?: TeamSide }): void {
+  setMode(
+    mode: CamMode,
+    opts?: { cut?: boolean; side?: TeamSide; highlight?: PointHighlight },
+  ): void {
     if (this.mode === mode && mode !== 'serveHome' && mode !== 'serveAway') return;
     this.mode = mode;
+    this.highlight = opts?.highlight;
     this.orbitT = 0;
     if (opts?.side !== undefined) this.pointSide = opts.side;
     this.computeTargets(0);
@@ -297,6 +303,30 @@ export class CameraDirector {
         break;
       }
       case 'point': {
+        const focus = this.highlight;
+        if (focus && this.decorativeMotionEnabled()) {
+          // Primeiro mostra a queda da bola. Corte limpo para a jogadora sem
+          // atravessar o time ou a rede no percurso entre as duas câmeras.
+          const hold = CAMERA_FEEL.pointHold;
+          const waiting = this.orbitT < hold;
+          this.orbitT += dt;
+          if (this.orbitT < hold) {
+            this.targetPos.copy(this.pos);
+            this.targetLook.copy(this.look);
+            break;
+          }
+          const t = Math.min(this.orbitT - hold, 1.5);
+          const d = CAMERA_FEEL.pointDistance - 0.37 * t;
+          const yaw = focus.yaw + sideSign(focus.side) * 0.065 * t;
+          this.targetPos.set(focus.x + Math.sin(yaw) * d, 1.48, focus.z + Math.cos(yaw) * d);
+          this.targetLook.set(focus.x, 1.24, focus.z);
+          this.lambda = 8;
+          if (waiting) {
+            this.pos.copy(this.targetPos);
+            this.look.copy(this.targetLook);
+          }
+          break;
+        }
         // órbita lenta de celebração ao redor do lado que pontuou
         if (this.decorativeMotionEnabled()) this.orbitT += dt * 0.55;
         const cx = sideSign(this.pointSide) * 4.5;

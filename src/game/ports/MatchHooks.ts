@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import type { TeamSide } from '../../core/constants';
 import type { CamMode } from '../camera/CameraMode';
+import type { PointHighlight } from '../camera/pointHighlight';
 import type { FeedbackPort } from '../feedback/TimingFeedback';
 
 export interface MatchStats {
@@ -36,7 +37,10 @@ export interface EffectsPort {
 export interface CameraPort {
   readonly ballPos: THREE.Vector3;
   readonly servePos: THREE.Vector3;
-  setMode(mode: CamMode, options?: { cut?: boolean; side?: TeamSide }): void;
+  setMode(
+    mode: CamMode,
+    options?: { cut?: boolean; side?: TeamSide; highlight?: PointHighlight },
+  ): void;
   addShake(amount: number): void;
   kickFov(amount?: number): void;
 }
@@ -61,7 +65,7 @@ export interface ArenaPort {
 }
 
 export interface MatchHooks {
-  banner(text: string, sub?: string): void;
+  banner(text: string, sub?: string, highlight?: PointHighlight): void;
   hint(text: string): void;
   setScore(h: number, a: number, hs: number, as: number, setNum: number, serving: TeamSide): void;
   serveMeter(visible: boolean, value?: number): void;

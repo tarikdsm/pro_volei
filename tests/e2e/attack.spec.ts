@@ -73,3 +73,21 @@ test('o direcional sozinho troca a levantadora e escolhe a atacante, sem interro
   expect((await readActionSnapshot(page)).lastTechnique).toBeNull();
   await expectNoBrowserProblems(errors, info);
 });
+
+test('a paralela livre destaca a atacante depois que a bola cai', async ({ page }, info) => {
+  const problems = collectBrowserProblems(page);
+  await page.goto('/?debug=1&tier=0&seed=13');
+  await page.locator('#btn-practice').click();
+  await page.keyboard.down('ArrowLeft');
+  const guide = page.locator('#play-guide');
+  await expect(guide.locator('.recipient')).toContainText('MARINA', { timeout: 20000 });
+  await page.locator('#play-guide.focus .timing.now').waitFor({ timeout: 20000 });
+  await page.keyboard.down('Space');
+  await expect(guide).toHaveAttribute('data-risk', 'open');
+  await expect(page.locator('#shot-speed')).toContainText('ATAQUE');
+  await page.keyboard.up('Space');
+  await page.keyboard.up('ArrowLeft');
+  await expect(page.locator('#banner.highlight.show')).toContainText(/MARINA\s+·\s+Ataque/);
+  await expect(page.locator('#score-main')).toHaveText('1 : 0');
+  await expectNoBrowserProblems(problems, info);
+});

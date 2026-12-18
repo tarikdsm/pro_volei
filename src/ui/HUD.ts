@@ -1,4 +1,6 @@
 import { POINT_TIMING, TeamSide } from '../core/constants';
+import { AWAY_ROSTER, HOME_ROSTER } from '../entities/rig/roster';
+import type { PointHighlight } from '../game/camera/pointHighlight';
 import { normalizeHudScale, reduceHint, type HintState, type HudScale } from './HudPreferences';
 
 // Feedback visual da escolha transitória de levantamento. A direção agora vem do InputFrame;
@@ -105,14 +107,29 @@ export class HUD {
     this.scoreEl.classList.add('pop');
   }
 
-  banner(text: string, sub = ''): void {
+  banner(text: string, sub = '', highlight?: PointHighlight): void {
     if (!text && !sub) {
       this.bannerEl.parentElement!.classList.remove('show');
       return;
     }
     this.bannerEl.textContent = text;
-    this.bannerSub.textContent = sub;
     const el = this.bannerEl.parentElement!;
+    el.classList.toggle('highlight', Boolean(highlight));
+    if (highlight) {
+      const roster = highlight.side === TeamSide.HOME ? HOME_ROSTER : AWAY_ROSTER;
+      const player = roster[highlight.index];
+      const kind =
+        highlight.kind === 'spike'
+          ? 'Ataque'
+          : highlight.kind === 'block'
+            ? 'Bloqueio'
+            : highlight.kind === 'serve'
+              ? 'Saque'
+              : sub;
+      this.bannerSub.textContent = `${player.number}  ${player.name}  ·  ${kind}`;
+    } else {
+      this.bannerSub.textContent = sub;
+    }
     el.classList.remove('show');
     void el.offsetWidth;
     el.classList.add('show');
