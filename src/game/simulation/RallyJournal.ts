@@ -96,6 +96,10 @@ export class RallyJournal implements SimulationTelemetryPort {
   private readonly mutableEntries: RallyJournalEntry[] = [];
   private readonly metadata: Required<RallyJournalMetadata>;
   private rallyIndex = -1;
+  // O overlay lê o journal em todo frame. Só um evento novo invalida os snapshots.
+  private lastEntries?: readonly Readonly<RallyJournalEntry>[];
+  private lastText?: string;
+  private lastHash?: string;
 
   constructor(metadata: RallyJournalMetadata) {
     if (!Number.isInteger(metadata.seed) || metadata.seed < 0 || metadata.seed > 0xffff_ffff) {
@@ -110,7 +114,7 @@ export class RallyJournal implements SimulationTelemetryPort {
   }
 
   get entries(): readonly Readonly<RallyJournalEntry>[] {
-    return Object.freeze([...this.mutableEntries]);
+    return (this.lastEntries ??= Object.freeze([...this.mutableEntries]));
   }
 
   emit(event: Readonly<SimulationTelemetryEvent>): void {
@@ -130,10 +134,14 @@ export class RallyJournal implements SimulationTelemetryPort {
       data: Object.freeze([...eventData(event)]),
     });
     this.mutableEntries.push(entry);
+    this.lastEntries = undefined;
+    this.lastText = undefined;
+    this.lastHash = undefined;
   }
 
   serialize(entries: readonly Readonly<RallyJournalEntry>[] = this.mutableEntries): string {
-    return JSON.stringify({
+    if (entries === this.mutableEntries && this.lastText !== undefined) return this.lastText;
+    const text = JSON.stringify({
       schema: RALLY_JOURNAL_SCHEMA,
       hashAlgorithm: RALLY_JOURNAL_HASH,
       seed: this.metadata.seed >>> 0,
@@ -142,9 +150,12 @@ export class RallyJournal implements SimulationTelemetryPort {
       simulationHz: this.metadata.simulationHz ?? 60,
       events: entries,
     });
+    if (entries === this.mutableEntries) this.lastText = text;
+    return text;
   }
 
   hash(entries: readonly Readonly<RallyJournalEntry>[] = this.mutableEntries): string {
+    if (entries === this.mutableEntries && this.lastHash !== undefined) return this.lastHash;
     let hash = 0x811c_9dc5;
     const serialized = this.serialize(entries);
     for (let index = 0; index < serialized.length; index++) {
@@ -152,6 +163,8 @@ export class RallyJournal implements SimulationTelemetryPort {
       hash = Math.imul(hash ^ (code & 0xff), 0x0100_0193) >>> 0;
       hash = Math.imul(hash ^ (code >>> 8), 0x0100_0193) >>> 0;
     }
-    return hash.toString(16).padStart(8, '0');
+    const result = hash.toString(16).padStart(8, '0');
+    if (entries === this.mutableEntries) this.lastHash = result;
+    return result;
   }
 }

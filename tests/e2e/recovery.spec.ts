@@ -125,3 +125,30 @@ test('erro precoce de bootstrap também chega ao fallback global', async ({ page
   await expect(overlay).toContainText('falha precoce de bootstrap');
   await expect(page.getByRole('button', { name: 'REINICIAR COM SEGURANÇA' })).toBeVisible();
 });
+
+test('a capa e a pausa não redesenham a quadra enquanto a cena está parada', async ({ page }) => {
+  await page.goto('/?debug=1&tier=0');
+  await expect(page.locator('#loading-shell')).toHaveCount(0);
+  async function expectStatic() {
+    const frames = await page.evaluate(async () => {
+      const win = window as RecoveryWindow;
+      const next = () => new Promise<number>((resolve) => requestAnimationFrame(resolve));
+      await next();
+      await next();
+      const first = win.__renderer?.info.render.frame ?? -1;
+      for (let i = 0; i < 10; i++) await next();
+      return [first, win.__renderer?.info.render.frame ?? -2];
+    });
+    expect(frames[0]).toBeGreaterThan(0);
+    expect(frames[1]).toBe(frames[0]);
+    return frames[0];
+  }
+  const title = await expectStatic();
+  await page.getByRole('button', { name: 'JOGAR', exact: true }).click();
+  await expect.poll(() => readRenderFrame(page)).toBeGreaterThan(title + 2);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#btn-resume')).toBeVisible();
+  const pause = await expectStatic();
+  await page.getByRole('button', { name: 'CONTINUAR', exact: true }).click();
+  await expect.poll(() => readRenderFrame(page)).toBeGreaterThan(pause + 2);
+});

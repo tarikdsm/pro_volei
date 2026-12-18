@@ -142,11 +142,22 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(COLORS.background);
 scene.fog = new THREE.Fog(COLORS.background, 45, 90);
 
-// Environment procedural (Fase 8): reflexos sutis nos materiais standard (taraflex, bola,
-// uniformes) sem nenhum asset externo. Intensidade baixa — realce, não espelho.
-const pmrem = new THREE.PMREMGenerator(renderer);
-const envTexture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-pmrem.dispose();
+// Textura pré-filtrada só nos perfis que a utilizam. O conteúdo de um render target
+// precisa ser reconstruído depois da perda de contexto, mesmo com o objeto JS intacto.
+let reflectionMap: THREE.WebGLRenderTarget | null = null;
+function arenaReflections(): THREE.Texture {
+  if (!reflectionMap) {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const room = new RoomEnvironment();
+    try {
+      reflectionMap = pmrem.fromScene(room, 0.04);
+    } finally {
+      room.dispose();
+      pmrem.dispose();
+    }
+  }
+  return reflectionMap.texture;
+}
 scene.environmentIntensity = 0.35;
 
 // ---------- mundo (qualidade reduzida no celular) ----------
@@ -176,7 +187,7 @@ function applyQualityTier(tier: number): void {
   effects.particleScale = q.particleScale;
   applyTeamShadowQuality(!isTouch && tier > 0);
   // Environment só nos tiers médio/alto — no baixo, economiza amostragem por fragmento.
-  scene.environment = tier >= 1 ? envTexture : null;
+  scene.environment = tier >= 1 ? arenaReflections() : null;
 }
 applyQualityTier(quality.tier);
 let lastMatchStateForQuality = '';
@@ -445,7 +456,13 @@ recovery.bindRenderer(renderer.domElement, {
     lastPresentationNow = performance.now();
     if (appState === 'playing' && !portraitBlocked) audio.resume();
   },
-  resetRenderer: () => renderer.resetState(),
+  resetRenderer: () => {
+    renderer.resetState();
+    reflectionMap?.dispose();
+    reflectionMap = null;
+    scene.environment = quality.tier >= 1 ? arenaReflections() : null;
+    markCameraLayoutDirty();
+  },
 });
 
 function applyCosmetics(): void {
@@ -769,8 +786,8 @@ function discardStalledInput(discard: FixedStepDiscard): void {
 let lastPresentationNow = performance.now();
 function frame(now: number): void {
   requestAnimationFrame(frame);
-  const visualDt = Math.min(0.05, Math.max(0, (now - lastPresentationNow) / 1000));
-  hud.setFps(fpsMeter.sample(visualDt));
+  const frameSeconds = Math.max(0, (now - lastPresentationNow) / 1000);
+  const visualDt = Math.min(0.05, frameSeconds);
   lastPresentationNow = Math.max(lastPresentationNow, now);
 
   // só o estado 'playing' avança a partida; título/pausa/fim congelam o tempo de jogo
@@ -779,7 +796,7 @@ function frame(now: number): void {
   if (document.body.dataset.gamepad !== gamepadLayout)
     document.body.dataset.gamepad = gamepadLayout;
   const active = isPlaying();
-  const cameraBasis = director.inputBasis();
+  const cameraBasis = active ? director.inputBasis() : undefined;
   const simulationFrame = fixedStepRunner.advance(now, {
     paused: !active,
     onDiscard: discardStalledInput,
@@ -794,7 +811,7 @@ function frame(now: number): void {
         courtTarget: cursorProjection.project(inputFrame.cursor, director.camera),
         ...inputFrame,
         simulationTick: ticket.tick,
-        courtAxis: mapScreenToCourt(inputFrame.screenAxis, cameraBasis),
+        courtAxis: mapScreenToCourt(inputFrame.screenAxis, cameraBasis!),
       };
       if (debugEnabled) debugWindow.__controlFrame = controlFrame;
       match.update(ticket.dt, controlFrame);
@@ -802,7 +819,15 @@ function frame(now: number): void {
   });
 
   // Menus/pausa/fim drenam bordas antigas sem entregá-las à simulação.
-  if (!active) input.consumeUntil(now);
+  if (!active) {
+    input.consumeUntil(now);
+    // A primeira cena aquece os shaders e mantém o fundo dos painéis. Enquanto ela
+    // estiver congelada, o relógio e os controles continuam ativos sem redesenhar a arena.
+    if (!lastActiveForQuality && !cameraLayoutDirty && loadingShellRemoved) {
+      hud.update(visualDt);
+      return;
+    }
+  }
   match.present(active ? simulationFrame.alpha : 1);
   if (cameraLayoutDirty) {
     cameraSafeFrame = measureCameraSafeFrame();
@@ -813,8 +838,14 @@ function frame(now: number): void {
 
   // Tiers: amostra o frame em jogo e só avalia troca ao ENTRAR no estado de ponto (§10.1).
   if (active) {
-    if (!lastActiveForQuality) quality.resetWindow(); // início/retomada: descarta frames velhos
-    quality.sampleFrame(visualDt);
+    if (!lastActiveForQuality) {
+      quality.resetWindow();
+      fpsMeter.reset();
+    } else {
+      // A limitação de 50 ms só vale para animações. A telemetria mede o frame real.
+      quality.sampleFrame(frameSeconds);
+      hud.setFps(fpsMeter.sample(frameSeconds));
+    }
     if (match.state === 'point' && lastMatchStateForQuality !== 'point') {
       const nextTier = quality.evaluateAtBreak();
       if (nextTier !== null) applyQualityTier(nextTier);
@@ -824,7 +855,7 @@ function frame(now: number): void {
   lastActiveForQuality = active;
 
   const simulatedDt = simulationFrame.steps / SIMULATION_TIMING.hz;
-  crowd.update(active ? simulatedDt : visualDt * 0.2);
+  crowd.update(simulatedDt);
   referee.update(simulatedDt);
   effects.update(simulatedDt);
   audio.update(visualDt, slowMotionClock.scale);

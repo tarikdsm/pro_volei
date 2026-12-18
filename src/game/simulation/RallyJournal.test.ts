@@ -5,6 +5,29 @@ import { RallyJournal } from './RallyJournal';
 const draws = { rules: 1, ai: 2, contact: 3, control: 0 } as const;
 
 describe('RallyJournal', () => {
+  it('reutiliza snapshots imutáveis e preserva a leitura de recortes depois de novos eventos', () => {
+    const journal = new RallyJournal({ seed: 7, difficulty: 1, format: 0 });
+    const empty = journal.entries;
+    const text = journal.serialize();
+    const digest = journal.hash();
+    expect(journal.entries).toBe(empty);
+    journal.emit({
+      type: 'rally-end',
+      tick: 22,
+      draws,
+      winner: TeamSide.AWAY,
+      cause: 'floor-out',
+      touches: 3,
+    });
+    expect(journal.entries).not.toBe(empty);
+    expect(empty).toHaveLength(0);
+    expect(journal.hash()).not.toBe(digest);
+    expect(journal.serialize()).not.toBe(text);
+    expect(journal.hash(empty)).toBe(digest);
+    expect(journal.serialize(empty)).toBe(text);
+    expect(journal.serialize()).toBe(journal.serialize(journal.entries));
+    expect(journal.hash()).toBe(journal.hash(journal.entries));
+  });
   it('quantiza e copia eventos sem reter payload mutável', () => {
     const journal = new RallyJournal({ seed: 7, difficulty: 1, format: 0 });
     const target = { x: 1.23456, y: 0, z: -2.34567 };
