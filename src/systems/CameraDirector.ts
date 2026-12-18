@@ -7,15 +7,14 @@ export type { CamMode } from '../game/camera/CameraMode';
 import type { CameraGroundBasis } from '../core/input/CameraSpaceMapper';
 import type { MotionProfile } from './camera/MotionProfile';
 import type { BroadcastFrameSolution, CameraFrame, SafeFrame } from './camera/CameraFrame';
+import { solveRearFrame } from './camera/solveRearFrame';
 import { solveBroadcastFrame } from './camera/solveBroadcastFrame';
 
-// Enquadramento do próximo contato: dramático (close-up) na cortada, broadcast no resto.
-// Mantém a câmera em 'spike' só durante o ataque; passe/levantamento/defesa voltam a 'rally'.
-// Diretor de câmera estilo transmissão de TV: enquadramentos por momento de jogo,
-// transições amortecidas, cortes secos no saque, FOV punch e screen shake.
+// Câmera por trás do time durante o jogo. Órbita livre somente nas cenas sem controle.
 export class CameraDirector {
   camera: THREE.PerspectiveCamera;
   mode: CamMode = 'menu';
+  private readonly rear = { eye: new THREE.Vector3(), focus: new THREE.Vector3() };
   private pos = new THREE.Vector3(20, 12, 20);
   private look = new THREE.Vector3(0, 1, 0);
   private targetPos = new THREE.Vector3();
@@ -89,9 +88,11 @@ export class CameraDirector {
     this.orbitT = 0;
     if (opts?.side !== undefined) this.pointSide = opts.side;
     this.computeTargets(0);
-    if (opts?.cut && this.decorativeMotionEnabled()) {
+    if (opts?.cut) {
       this.pos.copy(this.targetPos);
       this.look.copy(this.targetLook);
+      this.camera.position.copy(this.pos);
+      this.camera.lookAt(this.look);
     }
   }
 
@@ -261,8 +262,8 @@ export class CameraDirector {
       }
       case 'serveHome': {
         // atrás e acima do sacador humano, com ele inteiro no quadro
-        this.targetPos.set(this.servePos.x - 5.2, this.servePos.y + 2.7, this.servePos.z * 0.85);
-        this.targetLook.set(0.5, 1.0, this.servePos.z * 0.35);
+        this.targetPos.set(this.servePos.x - 5.8, this.servePos.y + 2.35, this.servePos.z * 0.8);
+        this.targetLook.set(-1.8, -0.1, this.servePos.z * 0.38);
         this.lambda = 4;
         break;
       }
@@ -273,28 +274,26 @@ export class CameraDirector {
         this.lambda = 3;
         break;
       }
-      case 'rally': {
-        if (this.solution) {
-          this.applySolvedBroadcastFrame(false);
-          break;
-        }
-        // câmera broadcast lateral que acompanha a bola com amortecimento
-        const bx = clamp(this.ballPos.x, -8, 8);
-        this.targetPos.set(bx * 0.5, 8.6, 18.0);
-        this.targetLook.set(bx * 0.55, 1.5 + this.ballPos.y * 0.12, this.ballPos.z * 0.22);
-        this.lambda = 2.6;
-        break;
-      }
+      case 'rally':
       case 'spike': {
-        if (this.solution) {
-          this.applySolvedBroadcastFrame(true);
-          break;
+        const close =
+          this.activeMode === 'spike' && this.frame?.attacking && this.motionProfile === 'full';
+        if (this.frame && this.solution && this.safeFrame) {
+          solveRearFrame(
+            this.frame,
+            this.solution.safeRect,
+            this.safeFrame.viewport.height,
+            this.baseFov,
+            Boolean(close),
+            this.rear,
+          );
+          this.targetPos.copy(this.rear.eye);
+          this.targetLook.copy(this.rear.focus);
+        } else {
+          this.targetPos.set(-14.6, 7.2, 0);
+          this.targetLook.set(-2.45, 1.25, 0);
         }
-        // aproximação dramática na hora do ataque
-        const bx = clamp(this.ballPos.x, -6, 6);
-        this.targetPos.set(bx * 0.4, 5.6, 13.5);
-        this.targetLook.set(bx * 0.6, 2.3, this.ballPos.z * 0.4);
-        this.lambda = 4.5;
+        this.lambda = close ? 5.8 : 4.2;
         break;
       }
       case 'point': {
@@ -325,25 +324,6 @@ export class CameraDirector {
       contactIn <= CAMERA_FEEL.spikeAnticipationSeconds
       ? 'spike'
       : 'rally';
-  }
-
-  private applySolvedBroadcastFrame(spike: boolean): void {
-    const solution = this.solution!;
-    const viewportHeight = this.safeFrame?.viewport.height ?? 800;
-    const distance =
-      viewportHeight /
-      (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * solution.pixelsPerMeter);
-    const zoomedDistance = clamp(distance * (spike ? 0.98 : 1.06), 10, 36);
-    const focus = solution.focus;
-    const centerZ = focus.z;
-    const centerY = solution.projectedCenter.y + centerZ * 0.32;
-    this.targetLook.set(solution.projectedCenter.x, centerY, centerZ);
-    this.targetPos.set(
-      solution.projectedCenter.x,
-      centerY + zoomedDistance * 0.395,
-      centerZ + zoomedDistance * 0.919,
-    );
-    this.lambda = spike ? 4.5 : 2.6;
   }
 
   update(dt: number): void {

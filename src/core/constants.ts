@@ -432,6 +432,9 @@ export const DIRECT_PLAY = {
   focusScale: 0.34,
   jumpLead: 0.32,
   blockLead: 0.24,
+  // Bloqueio já comprometido no ar: duas mãos, meia largura dos ombros e raio da bola.
+  handSpan: 0.43,
+  handHeight: 2.86,
   contactOffset: 0.43,
   attackTapTicks: 7,
   attackChargeTicks: 8,

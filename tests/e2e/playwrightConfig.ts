@@ -8,6 +8,11 @@ export function makePlaywrightConfig(mode: TestServerMode) {
     Number.isInteger(configuredPort) && configuredPort >= 1024 && configuredPort <= 65535
       ? configuredPort
       : 5199;
+  // Opcional em máquina com sessão gráfica local. O CI continua com WebGL por software.
+  const launchOptions =
+    process.env.PRO_VOLEI_E2E_GPU === '1'
+      ? { args: ['--enable-gpu', '--use-angle=gl', '--ozone-platform=x11'] }
+      : undefined;
   const baseURL = `http://127.0.0.1:${port}`;
   const serverCommand = `npm run ${mode === 'dev' ? 'dev' : 'preview'} -- --host 127.0.0.1 --port ${port} --strictPort`;
   const desktopTestIgnore =
@@ -43,13 +48,13 @@ export function makePlaywrightConfig(mode: TestServerMode) {
       {
         // desktop: smoke, pausa, fim de partida e perfil — tudo menos a suíte de toque
         name: 'chromium',
-        use: { ...devices['Desktop Chrome'] },
+        use: { ...devices['Desktop Chrome'], launchOptions },
         testIgnore: desktopTestIgnore,
       },
       {
         // mobile: suíte de toque em landscape e gate de pausa automática em portrait.
         name: 'mobile',
-        use: { ...devices['Pixel 5'], viewport: { width: 844, height: 390 } },
+        use: { ...devices['Pixel 5'], launchOptions, viewport: { width: 844, height: 390 } },
         testMatch: /touch\.spec\.ts/,
       },
     ],

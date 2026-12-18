@@ -15,7 +15,6 @@ import {
   SERVE_SPOT,
   MATCH_FORMATS,
   TouchKind,
-  CAMERA_FEEL,
   BLOCK,
 } from '../core/constants';
 import { ballisticArc, clamp } from '../core/math3d';
@@ -23,6 +22,7 @@ import { RandomHub } from '../core/random';
 import { computeNetCrossing, netTouchPoint } from './mechanics/net';
 import { contactSideAt } from './mechanics/contactSide';
 import { RallyState, TouchPlan } from './RallyState';
+import { feedAttackPractice, PRACTICE_FORMAT } from './mechanics/AttackPractice';
 import { prepareBlock } from './mechanics/block';
 import { executeTouch } from './mechanics/touch';
 import { MechanicsCtx, type GameplayRandomStreams } from './mechanics/context';
@@ -34,7 +34,7 @@ import { AiController } from './ai/AiController';
 import { resolvePoint, awardPoint, pushScore, endSet, ScoringCtx } from './rules/SetMatch';
 import { outOfAntennaWinner, isMatchOver } from './rules/scoring';
 import { MatchTimeline } from './simulation/MatchTimeline';
-import type { CameraFrame, CameraPhase } from '../systems/camera/CameraFrame';
+import { MatchView } from './camera/MatchView';
 import type { MatchHooks as Hooks, MatchStats } from './ports/MatchHooks';
 import type { CharFactory } from '../entities/PlayerCharacter';
 import type { MatchBallPort } from './simulation/BallSimulationPort';
@@ -53,21 +53,6 @@ export type { MatchHooks as Hooks, MatchStats } from './ports/MatchHooks';
 
 type MState = 'idle' | 'servePrep' | 'rally' | 'point' | 'setEnd' | 'matchEnd';
 
-const CAMERA_BOUNDS = {
-  min: { x: -14, y: 0, z: -8 },
-  max: { x: 14, y: 10, z: 8 },
-} as const;
-
-type MutableCameraPoint = { x: number; y: number; z: number };
-type MutableCameraFrame = {
-  ball: MutableCameraPoint;
-  controlled?: MutableCameraPoint;
-  destination?: MutableCameraPoint;
-  bounds: CameraFrame['bounds'];
-  phase: CameraPhase;
-  contactIn: number | null;
-};
-
 export interface MatchOptions {
   readonly random?: RandomHub;
   readonly humanSide?: TeamSide.HOME | null;
@@ -79,6 +64,7 @@ export interface MatchOptions {
 }
 
 export interface MatchStartOptions {
+  readonly practice?: boolean;
   readonly awayTacticalProfile?: Readonly<StrategyBiasProfile>;
 }
 
@@ -121,15 +107,7 @@ export class Match {
   private lastHumanSelectionRevision = 0;
 
   private stats: MatchStats = { aces: 0, blocks: 0, longestRally: 0, points: [0, 0] };
-  private readonly cameraBall: MutableCameraPoint = { x: 0, y: 0, z: 0 };
-  private readonly cameraControlled: MutableCameraPoint = { x: 0, y: 0, z: 0 };
-  private readonly cameraDestination: MutableCameraPoint = { x: 0, y: 0, z: 0 };
-  private readonly cameraFrame: MutableCameraFrame = {
-    ball: this.cameraBall,
-    bounds: CAMERA_BOUNDS,
-    phase: 'rally',
-    contactIn: null,
-  };
+  readonly view: MatchView;
 
   // contextos injetados (mecânica e pontuação), montados no construtor
   private ctx!: MechanicsCtx;
@@ -143,6 +121,7 @@ export class Match {
     this.humanSide = options.humanSide === undefined ? TeamSide.HOME : options.humanSide;
     this.telemetry = options.telemetry ?? null;
     this.human = new HumanController(this.humanSide !== null);
+    this.view = new MatchView(this.human, this.rally);
     this.ball = options.ball ?? new Ball();
     this.home = makeTeam(TeamSide.HOME, options.charFactory);
     this.away = makeTeam(TeamSide.AWAY, options.charFactory);
@@ -202,8 +181,13 @@ export class Match {
     this.teamTactics.reset();
     const difficultyIndex = clamp(diffIdx, 0, DIFFICULTIES.length - 1) as StrategyDifficulty;
     this.strategyDifficulty = difficultyIndex;
-    this.diff = DIFFICULTIES[difficultyIndex];
-    this.format = MATCH_FORMATS[clamp(fmtIdx, 0, MATCH_FORMATS.length - 1)];
+
+    this.format =
+      options.practice && this.humanSide !== null
+        ? PRACTICE_FORMAT
+        : MATCH_FORMATS[clamp(fmtIdx, 0, MATCH_FORMATS.length - 1)];
+    const difficulty = DIFFICULTIES[difficultyIndex];
+    this.diff = this.format === PRACTICE_FORMAT ? { ...difficulty, blockChance: 1 } : difficulty;
     this.score = [0, 0];
     this.sets = [0, 0];
     this.setNumber = 1;
@@ -260,35 +244,8 @@ export class Match {
   }
 
   /** Snapshot readonly para o solver de apresentação; não permite mutar gameplay pela câmera. */
-  cameraFrameSnapshot(): Readonly<CameraFrame> {
-    const plan = this.rally.plan && !this.rally.plan.done ? this.rally.plan : null;
-    const phase: CameraPhase =
-      this.state === 'servePrep'
-        ? 'serve'
-        : this.state === 'point'
-          ? 'point'
-          : this.state === 'setEnd' || this.state === 'matchEnd'
-            ? 'setEnd'
-            : plan?.kind === 'spike' && plan.contactIn <= CAMERA_FEEL.spikeAnticipationSeconds
-              ? 'spike'
-              : 'rally';
-    this.cameraBall.x = this.hooks.camera.ballPos.x;
-    this.cameraBall.y = this.hooks.camera.ballPos.y;
-    this.cameraBall.z = this.hooks.camera.ballPos.z;
-    this.cameraFrame.controlled = this.human.writeCameraSubject(this.cameraControlled)
-      ? this.cameraControlled
-      : undefined;
-    if (plan) {
-      this.cameraDestination.x = plan.point.x;
-      this.cameraDestination.y = plan.point.y;
-      this.cameraDestination.z = plan.point.z;
-      this.cameraFrame.destination = this.cameraDestination;
-    } else {
-      this.cameraFrame.destination = undefined;
-    }
-    this.cameraFrame.phase = phase;
-    this.cameraFrame.contactIn = plan?.contactIn ?? null;
-    return this.cameraFrame;
+  cameraFrameSnapshot() {
+    return this.view.frame(this.state, this.hooks.camera.ballPos);
   }
 
   /**
@@ -382,6 +339,14 @@ export class Match {
 
     this.home.resetToBase();
     this.away.resetToBase();
+
+    if (this.format === PRACTICE_FORMAT) {
+      this.human.release();
+      this.servingTeam = TeamSide.HOME;
+      this.strategyCoordinator.beginServe(TeamSide.HOME, this.home.server(), false);
+      feedAttackPractice(this.ctx);
+      return;
+    }
 
     const team = this.teamOf(this.servingTeam);
     const server = team.server();
@@ -514,8 +479,7 @@ export class Match {
       this.ai.scheduleApproach(this.ctx, this.rally.plan);
     }
 
-    // câmera: dramática na cortada, broadcast no resto — volta a rally após o spike
-    // (defesa/passe/levantamento não ficam mais travados no enquadramento de ataque)
+    // A câmera volta à visão ampla por trás da equipe após o ataque.
     this.hooks.camera.setMode(camModeForTouch(nextKind));
 
     // spike: preparação do bloqueio adversário (mecânica; independe do atacante)

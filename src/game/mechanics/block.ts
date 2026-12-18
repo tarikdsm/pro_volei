@@ -53,6 +53,12 @@ export function isBlockable(pos: Vec3, vel: Vec3, gravity = GRAVITY): boolean {
   return computeNetCrossing(pos, vel, gravity).kind === 'cross';
 }
 
+/** Sem margem para outro passo lateral quando a IA já se comprometeu com o salto. */
+export const AIRBORNE_WALL = {
+  lateral: DIRECT_PLAY.handSpan - BLOCK.zReach,
+  vertical: DIRECT_PLAY.handHeight - CONTACT.blockReach,
+} as const;
+
 /** O bloqueador (posição na rede + altura do pulo) alcança a bola no cruzamento? */
 export function blockerReaches(
   blockerX: number,
@@ -134,8 +140,12 @@ export function resolveBlock(ctx: MechanicsCtx, attackSide: TeamSide): void {
   const humanIntent = isHumanDef
     ? (ctx.takeHumanBlockIntent?.(ctx.rally.plan?.planId ?? -1) ?? null)
     : null;
-  const zReachBonus = (humanIntent?.reach ?? 0) * 0.35;
-  const heightBonus = (humanIntent?.penetration ?? 0) * 0.22;
+  // O bloqueio que salta antecipadamente perde a margem de deslocamento lateral.
+  const airborneWall = !isHumanDef && ctx.isHumanSide(attackSide);
+  const zReachBonus = airborneWall ? AIRBORNE_WALL.lateral : (humanIntent?.reach ?? 0) * 0.35;
+  const heightBonus = airborneWall
+    ? AIRBORNE_WALL.vertical
+    : (humanIntent?.penetration ?? 0) * 0.22;
   const committed = ctx.rally.blockPlan;
   const committedHumanIds =
     isHumanDef &&
@@ -159,8 +169,7 @@ export function resolveBlock(ctx: MechanicsCtx, attackSide: TeamSide): void {
       ? committedHumanIds!.has(blocker.index) && blocker.isAirborne && blocker.jumpY > 0.18
       : scheduled !== undefined && (scheduled.jumped || scheduled.jumpIn <= cross.t);
     if (!isScheduledBlocker) continue;
-    // jumpY é real p/ o humano (já no ar); p/ a IA vale ≈0 no lançamento (pulo diferido),
-    // então o alcance dela fica congelado em CONTACT.blockReach de propósito, sem prever o ápice.
+    // A altura usa apenas o salto atual. Nenhuma leitura da intenção futura do atacante.
     if (
       !blockerReaches(blocker.pos.x, blocker.pos.z, blocker.jumpY, cross, zReachBonus, heightBonus)
     )

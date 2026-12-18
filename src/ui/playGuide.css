@@ -1,0 +1,141 @@
+#play-guide {
+  --read-color: #83ffdb;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+#play-guide[data-risk='block'],
+#play-guide[data-risk='net'] {
+  --read-color: #ff9855;
+}
+#play-guide .route,
+#play-guide .wall {
+  fill: none;
+  stroke: var(--read-color);
+  stroke-dasharray: 2 7;
+  stroke-width: 3px;
+  stroke-linecap: round;
+  filter: drop-shadow(0 1px 1px #000b);
+}
+#play-guide .wall {
+  stroke: #ff7257;
+  stroke-dasharray: none;
+  stroke-width: 4px;
+}
+#play-guide .target,
+#play-guide .recipient {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+#play-guide .target {
+  width: clamp(20px, 2.4vw, 35px);
+  aspect-ratio: 1;
+  border: 3px solid var(--read-color);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px #031022ac,
+    inset 0 0 0 2px #031022ac;
+}
+#play-guide .recipient {
+  font-size: clamp(10px, 1.6vh, 14px);
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  color: #031630;
+  background: var(--read-color);
+  padding: 3px 9px;
+  border-radius: 3px;
+  box-shadow: 0 3px 12px #0005;
+}
+#play-guide .recipient::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: calc(50% - 5px);
+  border: 5px solid transparent;
+  border-top-color: var(--read-color);
+}
+#play-guide .timing {
+  position: absolute;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  transform: translateX(-50%) scale(var(--hud-scale));
+  transform-origin: bottom;
+  text-align: center;
+  color: white;
+  letter-spacing: 0.12em;
+  font-size: clamp(10px, 1.6vh, 15px);
+  font-weight: 900;
+  background: linear-gradient(110deg, #04142dde, #061832ef);
+  padding: 9px 14px;
+  border-radius: 5px;
+  border-bottom: 3px solid var(--read-color);
+}
+#play-guide .timing.now,
+#play-guide .timing.power {
+  color: var(--read-color);
+}
+#play-guide .track {
+  width: clamp(150px, 25vw, 286px);
+  height: 6px;
+  background: #ffffff42;
+  margin: 7px auto 2px;
+  position: relative;
+}
+#play-guide .track::before {
+  content: '';
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  left: calc(var(--ideal) - 9%);
+  width: 18%;
+  background: #4cf7a3;
+  border-radius: 1px;
+}
+#play-guide .track i {
+  position: absolute;
+  width: 4px;
+  height: 14px;
+  background: white;
+  box-shadow: 0 0 3px #122435;
+  top: -4px;
+  left: calc(var(--progress) - 2px);
+}
+#play-guide .power .track::before {
+  left: 0;
+  width: var(--progress);
+  background: var(--read-color);
+}
+#hud:has(#play-guide:not([hidden])) #hint {
+  visibility: hidden;
+}
+#play-guide.focus {
+  box-shadow: inset 0 0 12vmin #0416318c;
+}
+html[data-motion='reduced'] #play-guide.focus {
+  box-shadow: none;
+}
+body[data-match-mode='practice'] #scoreboard .serve-dot {
+  visibility: hidden;
+}
+body[data-match-mode='practice'] #score-sets {
+  font-size: 0;
+}
+body[data-match-mode='practice'] #score-sets::after {
+  content: 'TREINO · 5 PTS';
+  font-size: 10px;
+}
+@media (max-height: 500px) {
+  #play-guide .timing {
+    padding: 4px 10px;
+    bottom: max(5px, env(safe-area-inset-bottom));
+  }
+  #play-guide .track {
+    height: 4px;
+    margin-top: 5px;
+  }
+  #play-guide .track i {
+    height: 12px;
+  }
+}

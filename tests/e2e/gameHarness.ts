@@ -55,6 +55,7 @@ type MatchWindow = Window &
     };
     __cameraFrame?: {
       activeMode: string;
+      position: { x: number; y: number; z: number };
       motionProfile: 'full' | 'reduced';
       fov: number;
       solution: {

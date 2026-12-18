@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import { ZONE_LABELS } from './HUD';
 
 describe('HUD — feedback de direção do levantamento', () => {
-  it('expõe esquerda, automático e direita sem códigos de teclado', () => {
-    expect(ZONE_LABELS).toEqual(['← ESQUERDA', 'AUTO', 'DIREITA →']);
+  it('expõe esquerda, meio e direita sem códigos de teclado', () => {
+    expect(ZONE_LABELS).toEqual(['← ESQUERDA', '↑ MEIO', 'DIREITA →']);
     expect(ZONE_LABELS.join(' ')).not.toMatch(/Key[AWSD]|\bWASD\b/);
   });
 });

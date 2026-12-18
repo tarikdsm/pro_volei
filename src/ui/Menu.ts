@@ -49,6 +49,7 @@ export class Menu {
   private root: HTMLElement;
   difficulty: 0 | 1 | 2 = 1;
   format: 0 | 1 | 2 = 0;
+  onPractice: (() => void) | null = null;
   onStart: (() => void) | null = null;
   onCupStart: (() => void) | null = null;
   onCupRestart: (() => void) | null = null;
@@ -103,6 +104,7 @@ export class Menu {
         </div>
         <div class="menu-actions">
           <button id="btn-start" class="big-btn">JOGAR</button>
+          <button id="btn-practice" class="big-btn practice-btn">TREINO</button>
           <button id="btn-cup" class="big-btn cup-btn">COPA</button>
           <button id="btn-cosmetics" class="big-btn cosmetics-btn">VISUAL</button>
           <button id="btn-options" class="big-btn options-btn">OPÇÕES</button>
@@ -128,6 +130,10 @@ export class Menu {
       this.hide();
       this.onStart?.();
     });
+    this.root.querySelector('#btn-practice')!.addEventListener('click', () => {
+      this.hide();
+      this.onPractice?.();
+    });
     this.root.querySelector('#btn-cup')!.addEventListener('click', () => this.showCup());
     this.root
       .querySelector('#btn-cosmetics')!
@@ -149,7 +155,7 @@ export class Menu {
 
   showCosmetics(
     back: 'title' | 'portrait' = 'title',
-    mode: 'quick' | 'cup' = 'quick',
+    mode: 'quick' | 'cup' | 'practice' = 'quick',
     focusId?: string,
   ): void {
     this.clearCountdown();
@@ -276,7 +282,7 @@ export class Menu {
 
   showOptions(
     back: 'title' | 'portrait' | 'pause' = 'title',
-    mode: 'quick' | 'cup' = 'quick',
+    mode: 'quick' | 'cup' | 'practice' = 'quick',
     confirmReset = false,
     focusTarget?: string,
   ): void {
@@ -392,7 +398,7 @@ export class Menu {
   }
 
   /** Pausa de portrait (§7.1): instrução de girar + meta (novo jogo/sair) — só no touch. */
-  showPortraitBreak(mode: 'quick' | 'cup' = 'quick'): void {
+  showPortraitBreak(mode: 'quick' | 'cup' | 'practice' = 'quick'): void {
     this.clearCountdown();
     this.escapeAction = () => {};
     this.root.style.display = 'flex';
@@ -413,6 +419,7 @@ export class Menu {
           </div>
         </div>
         <button id="btn-new" class="big-btn">NOVO JOGO</button>
+        <button id="btn-practice-portrait" class="ghost-btn">TREINO</button>
         <button id="btn-visual-portrait" class="ghost-btn">VISUAL</button>
         <button id="btn-options-portrait" class="ghost-btn">OPÇÕES</button>
         <button id="btn-quit-portrait" class="ghost-btn">SAIR</button>
@@ -420,8 +427,13 @@ export class Menu {
     this.bindOpts();
     this.root.querySelector('#btn-new')!.addEventListener('click', () => {
       this.hide();
-      if (mode === 'cup') this.onCupStart?.();
+      if (mode === 'practice') this.onPractice?.();
+      else if (mode === 'cup') this.onCupStart?.();
       else this.onStart?.();
+    });
+    this.root.querySelector('#btn-practice-portrait')!.addEventListener('click', () => {
+      this.hide();
+      this.onPractice?.();
     });
     this.root
       .querySelector('#btn-visual-portrait')!
@@ -535,25 +547,28 @@ export class Menu {
     this.root.querySelector('#btn-quit')!.addEventListener('click', () => location.reload());
   }
 
-  showVictory(homeWon: boolean, stats: MatchStats, scoreline: string): void {
+  showVictory(homeWon: boolean, stats: MatchStats, scoreline: string, practice = false): void {
     this.clearCountdown();
     this.root.style.display = 'flex';
     this.root.innerHTML = `
       <div class="panel">
         <h1 class="endtitle ${homeWon ? 'win' : 'lose'}">${homeWon ? '🏆 VITÓRIA!' : 'DERROTA'}</h1>
-        <p class="tagline">Sets ${scoreline}</p>
+        <p class="tagline">${practice ? 'Treino de ataque' : 'Sets'} ${scoreline}</p>
         <div class="stats">
           <div><span>${stats.points[0]}</span>seus pontos</div>
           <div><span>${stats.aces}</span>aces</div>
           <div><span>${stats.blocks}</span>bloqueios</div>
           <div><span>${stats.longestRally}</span>maior rally</div>
         </div>
-        <button id="btn-again" class="big-btn">JOGAR DE NOVO</button>
+        <button id="btn-again" class="big-btn">${practice ? 'REPETIR TREINO' : 'JOGAR DE NOVO'}</button>
+        <button id="btn-end-menu" class="ghost-btn">MENU PRINCIPAL</button>
       </div>`;
+    this.root.querySelector('#btn-end-menu')!.addEventListener('click', () => this.showTitle());
     // Revanche in-place (5A): preserva dificuldade/formato escolhidos, sem recarregar a página.
     this.root.querySelector('#btn-again')!.addEventListener('click', () => {
       this.hide();
-      this.onStart?.();
+      if (practice) this.onPractice?.();
+      else this.onStart?.();
     });
   }
 

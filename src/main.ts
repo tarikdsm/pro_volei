@@ -13,6 +13,7 @@ import { GamepadInput } from './core/input/GamepadInput';
 import { bindMouse } from './core/input/MouseInput';
 import { Input } from './core/Input';
 import { AudioEngine } from './core/AudioEngine';
+import { PlayGuide } from './ui/PlayGuide';
 import { HUD } from './ui/HUD';
 import { Menu, type CupResultView } from './ui/Menu';
 import { TouchControls } from './ui/TouchControls';
@@ -214,6 +215,7 @@ const pad = new GamepadInput(input, (command) => {
 window.addEventListener('blur', () => pad.reset());
 const feedback = new PresentationFeedback([effects, audio, haptics, pad]);
 const hud = new HUD(app, isTouch);
+const guide = new PlayGuide(document.getElementById('hud')!, director.camera);
 audio.setCaptionSink(({ text, durationMs }) => hud.caption(text, durationMs));
 hud.setScale(initialSave.preferences.hudScale);
 const menu = new Menu(app, isTouch, initialSave.preferences);
@@ -287,6 +289,8 @@ function measureCameraSafeFrame(): Readonly<SafeFrame> {
   for (const selector of cameraOverlaySelectors) {
     const element = document.querySelector<HTMLElement>(selector);
     if (!element) continue;
+    // Os controles laterais não devem recortar toda a metade inferior da tela.
+    if (selector === '#tc-stick' || selector === '#tc-action') continue;
     const style = getComputedStyle(element);
     if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0')
       continue;
@@ -327,7 +331,7 @@ function activatePwaUpdateIfSafe(): void {
 }
 
 // ---------- partida ----------
-let activeMatchMode: 'quick' | 'cup' = 'quick';
+let activeMatchMode: 'quick' | 'cup' | 'practice' = 'quick';
 let activeCupMatch: Readonly<CupMatchConfig> | null = null;
 let lastVictory: { homeWon: boolean; stats: MatchStats; scoreline: string } | null = null;
 let lastCupResult: CupResultView | null = null;
@@ -366,7 +370,11 @@ const match = new Match(
       updateTouchOrientationPresentation();
       hud.show(false);
       touch?.show(false);
-      if (activeMatchMode === 'cup' && activeCupMatch) {
+      if (activeMatchMode === 'practice') {
+        lastCupResult = null;
+        lastVictory = { homeWon, stats, scoreline };
+        menu.showVictory(homeWon, stats, scoreline, true);
+      } else if (activeMatchMode === 'cup' && activeCupMatch) {
         const opponent = activeCupMatch.opponent;
         const result = cupSession.recordResult(activeCupMatch.token, homeWon, stats);
         refreshCupMenu();
@@ -529,6 +537,7 @@ function startConfiguredMatch(
   format: 0 | 1 | 2,
   awayTacticalProfile?: CupMatchConfig['awayTacticalProfile'],
 ): void {
+  slowMotionClock.trigger(1, 0);
   audio.uiClick();
   appState = nextAppState(appState, 'start');
   activatePwaUpdateIfSafe();
@@ -542,7 +551,11 @@ function startConfiguredMatch(
       simulationHz: SIMULATION_TIMING.hz,
     });
   }
-  match.startMatch(difficulty, format, { awayTacticalProfile });
+  document.body.dataset.matchMode = activeMatchMode;
+  match.startMatch(difficulty, format, {
+    awayTacticalProfile,
+    practice: activeMatchMode === 'practice',
+  });
   if (portraitBlocked) {
     cancelGameplayInput('portrait');
     audio.suspend();
@@ -571,6 +584,11 @@ function startCupFromMenu(): void {
   startConfiguredMatch(cupMatch.difficulty, cupMatch.format, cupMatch.awayTacticalProfile);
 }
 menu.onStart = startMatchFromMenu;
+menu.onPractice = () => {
+  activeMatchMode = 'practice';
+  activeCupMatch = null;
+  startConfiguredMatch(menu.difficulty, 0);
+};
 menu.onCupStart = startCupFromMenu;
 menu.onCupRestart = () => {
   cupSession.restart();
@@ -676,7 +694,12 @@ function syncTouchOrientation(): void {
     // Girar durante um resumo interrompe a continuidade e abre o painel completo correspondente.
     if (lastCupResult) menu.showCup();
     else if (lastVictory)
-      menu.showVictory(lastVictory.homeWon, lastVictory.stats, lastVictory.scoreline);
+      menu.showVictory(
+        lastVictory.homeWon,
+        lastVictory.stats,
+        lastVictory.scoreline,
+        activeMatchMode === 'practice',
+      );
   }
   updateTouchOrientationPresentation();
   markCameraLayoutDirty();
@@ -758,7 +781,8 @@ function frame(now: number): void {
     cameraSafeFrame = measureCameraSafeFrame();
     cameraLayoutDirty = false;
   }
-  director.setFrame(match.cameraFrameSnapshot(), cameraSafeFrame);
+  const cameraFrame = match.cameraFrameSnapshot();
+  director.setFrame(cameraFrame, cameraSafeFrame);
 
   // Tiers: amostra o frame em jogo e só avalia troca ao ENTRAR no estado de ponto (§10.1).
   if (active) {
@@ -779,6 +803,7 @@ function frame(now: number): void {
   audio.update(visualDt);
   hud.update(visualDt);
   director.update(visualDt);
+  guide.update(cameraFrame, match.view.guidance(), active);
 
   if (debugEnabled) {
     debugWindow.__selection = match.selectionSnapshot();

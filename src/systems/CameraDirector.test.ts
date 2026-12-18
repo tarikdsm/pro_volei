@@ -22,7 +22,7 @@ describe('camModeForTouch', () => {
     expect(camModeForTouch('spike')).toBe('spike');
   });
 
-  it('todo contato que não é cortada volta ao broadcast (rally)', () => {
+  it('todo contato que não é cortada volta ao enquadramento amplo (rally)', () => {
     // trava o mapeamento: qualquer ramo que deixe de resetar para rally quebra este teste
     const naoCortada: TouchKind[] = ['serve', 'pass', 'set', 'block', 'freeball', 'dig'];
     for (const kind of naoCortada) {
@@ -152,8 +152,8 @@ describe('CameraDirector — base de input no plano da quadra', () => {
 
     expect(Math.hypot(basis.screenRight.x, basis.screenRight.z)).toBeCloseTo(1);
     expect(Math.hypot(basis.screenUp.x, basis.screenUp.z)).toBeCloseTo(1);
-    expect(basis.screenRight.x).toBeGreaterThan(0.99);
-    expect(basis.screenUp.z).toBeLessThan(-0.9);
+    expect(basis.screenRight.z).toBeGreaterThan(0.99);
+    expect(basis.screenUp.x).toBeGreaterThan(0.99);
     expect(Object.getPrototypeOf(basis.screenRight)).toBe(Object.prototype);
   });
 
@@ -165,7 +165,7 @@ describe('CameraDirector — base de input no plano da quadra', () => {
 
     expect(d.inputBasis().revision).toBe(broadcast.revision);
 
-    d.servePos.set(-12, 0, 0);
+    d.servePos.set(-12, 0, 3);
     d.setMode('serveHome', { cut: true });
     d.update(0);
     const saque = d.inputBasis();
@@ -254,14 +254,14 @@ describe('CameraDirector — framing semântico', () => {
     const initial = d.inputBasis();
 
     d.setMode('spike');
-    d.setFrame({ ...cameraFrame, phase: 'spike', contactIn: 0.2 }, safeFrame);
+    d.setFrame({ ...cameraFrame, phase: 'spike', attacking: true, contactIn: 0.2 }, safeFrame);
     for (let i = 0; i < 30; i++) d.update(1 / 60);
     const spike = d.inputBasis();
     const rightDot =
       initial.screenRight.x * spike.screenRight.x + initial.screenRight.z * spike.screenRight.z;
 
     expect(rightDot).toBeGreaterThan(0.99);
-    expect(spike.screenRight.x).toBeGreaterThan(0.99);
+    expect(spike.screenRight.z).toBeGreaterThan(0.99);
   });
 
   it('suaviza mudança de overlay sem corte seco de lente ou pose', () => {

@@ -1,0 +1,36 @@
+import { expect, test } from '@playwright/test';
+import {
+  collectBrowserProblems,
+  expectNoBrowserProblems,
+  readActionSnapshot,
+  readCameraFrame,
+} from './gameHarness';
+
+test('treino contínuo mostra o destino, aproxima por trás e registra a cortada', async ({
+  page,
+}, info) => {
+  const errors = collectBrowserProblems(page);
+  await page.goto('/?debug=1&tier=0&seed=13');
+  await page.getByRole('button', { name: 'TREINO', exact: true }).click();
+  await page.keyboard.down('ArrowLeft');
+  const guide = page.locator('#play-guide');
+  await expect(guide.locator('.recipient')).toContainText('MARINA', { timeout: 20_000 });
+  const wide = await readCameraFrame(page);
+  expect(wide.position.x).toBeLessThan(-9);
+  await expect(guide).toHaveClass(/focus/, { timeout: 20_000 });
+  await page.keyboard.up('ArrowLeft');
+  await page.keyboard.down('ArrowRight');
+  await expect(guide.locator('.timing')).toHaveClass(/now/);
+  await page.keyboard.down('Space');
+  await expect(guide.locator('.timing')).toHaveClass(/power/);
+  await expect(guide.locator('.wall')).toHaveAttribute('d', /^M/);
+  const close = await readCameraFrame(page);
+  expect(close.position.x).toBeGreaterThan(wide.position.x);
+  expect(close.position.x).toBeLessThan(0);
+  await expect
+    .poll(async () => (await readActionSnapshot(page)).lastTechnique, { timeout: 20_000 })
+    .toBe('power-spike');
+  await page.keyboard.up('Space');
+  await page.keyboard.up('ArrowRight');
+  await expectNoBrowserProblems(errors, info);
+});

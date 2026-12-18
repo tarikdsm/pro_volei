@@ -3,7 +3,7 @@ import { normalizeHudScale, reduceHint, type HintState, type HudScale } from './
 
 // Feedback visual da escolha transitória de levantamento. A direção agora vem do InputFrame;
 // estes elementos não são botões e nunca sintetizam teclado.
-export const ZONE_LABELS = ['← ESQUERDA', 'AUTO', 'DIREITA →'] as const;
+export const ZONE_LABELS = ['← ESQUERDA', '↑ MEIO', 'DIREITA →'] as const;
 
 // HUD em HTML/CSS sobre o canvas: placar, medidor de saque, banners, dicas, zonas.
 export class HUD {

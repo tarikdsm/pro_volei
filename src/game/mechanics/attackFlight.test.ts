@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { BALL_RADIUS, GRAVITY } from '../../core/constants';
 import { HeadlessBall } from '../simulation/HeadlessBall';
 import { attackFlight, type Shot } from './attackFlight';
-import { blockCrossing } from './block';
+import { AIRBORNE_WALL, blockerReaches, blockCrossing } from './block';
 
 const power: Shot = { technique: 'power-spike', power: 1, precision: 0.5 };
 const start = new Vector3(-1, 3, -2.5);
@@ -28,6 +28,20 @@ describe('cortada e leitura da rede', () => {
       expect(ball.gravity).toBe(GRAVITY);
     },
   );
+
+  it('a mesma batida muda de bloqueável para livre ao virar a diagonal', () => {
+    const origin = new Vector3(-1, 3, -3.2);
+    const reaches = (z: number) => {
+      const flight = attackFlight(origin, { x: 5, z }, power, 1);
+      const cross = flight.crossing;
+      if (cross.kind !== 'cross') throw new Error('a bola não passou sobre a rede');
+      return [-3.2, -2.5].some((blockerZ) =>
+        blockerReaches(0.72, blockerZ, 0.4, cross, AIRBORNE_WALL.lateral, AIRBORNE_WALL.vertical),
+      );
+    };
+    expect(reaches(-3.2)).toBe(true);
+    expect(reaches(4.1)).toBe(false);
+  });
 
   it('distingue bola na fita, diagonal e largada acima do bloqueio', () => {
     const drive = attackFlight(start, { x: 1, z: -2.5 }, power, 1);

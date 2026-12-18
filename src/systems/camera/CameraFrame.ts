@@ -14,6 +14,7 @@ export type CameraPhase = 'serve' | 'rally' | 'spike' | 'point' | 'setEnd';
 /** Snapshot neutro da simulação consumido pela apresentação. */
 export interface CameraFrame {
   readonly ball: CameraPoint;
+  readonly attacking?: boolean;
   readonly controlled?: CameraPoint;
   readonly destination?: CameraPoint;
   readonly bounds: CameraBounds;
