@@ -512,3 +512,42 @@ describe('executeTouch — realização ofensiva estratégica da CPU', () => {
     expect(contact.draws).toBe(4);
   });
 });
+
+it('a colega apontada recebe o passe de fato e fica responsável pelo levantamento', () => {
+  const { ctx, ball, planned } = makeCtx(new THREE.Vector3());
+  const team = ctx.teamOf(TeamSide.HOME);
+  const passer = team.athletes[0];
+  const recipient = { ...passer, index: 4, pos: new THREE.Vector3(-4, 0, -2) } as Athlete;
+  team.athletes[4] = recipient;
+  const plan = makePlan('pass', passer);
+  plan.recipient = recipient;
+  executeTouch(
+    ctx,
+    plan,
+    1,
+    actionIntent('receive', 'tap', 'platform-pass', { direction: { x: 0, z: 1 } }),
+  );
+  expect(ctx.rally.setterHold).toBe(recipient);
+  expect(planned).toEqual(['set']);
+  const t = (recipient.pos.x - plan.point.x) / ball.vel.x;
+  expect(plan.point.z + ball.vel.z * t).toBeCloseTo(recipient.pos.z);
+});
+
+it('o golpe usa a mira final sem reaplicar o vetor do botão', () => {
+  const first = makeCtx(new THREE.Vector3());
+  const second = makeCtx(new THREE.Vector3());
+  for (const item of [first, second]) {
+    const plan = makePlan('spike', item.ctx.teamOf(TeamSide.HOME).athletes[0]);
+    plan.point.set(-1, 3, 1);
+    item.ctx.aim.set(6, 0, -2);
+    executeTouch(
+      item.ctx,
+      plan,
+      1,
+      actionIntent('attack', 'hold', 'power-spike', {
+        direction: { x: 0, z: item === first ? 1 : -1 },
+      }),
+    );
+  }
+  expect(first.ball.vel.toArray()).toEqual(second.ball.vel.toArray());
+});

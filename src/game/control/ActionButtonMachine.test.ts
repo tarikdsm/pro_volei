@@ -21,7 +21,7 @@ function tick(simulationTick: number, overrides: Partial<ActionButtonTick> = {})
   return {
     simulationTick,
     token: 7,
-    context: 'attack',
+    context: 'receive',
     legal: true,
     compatibleContact: false,
     lockedIllegal: false,
@@ -411,4 +411,17 @@ describe('ActionButtonMachine — cancelamentos e ordem temporal', () => {
 
     expect(event).toMatchObject({ gesture: 'tap', pressedTick: 0 });
   });
+});
+
+it('a cortada carrega dentro de um salto, com o mesmo relógio de ticks do saque', () => {
+  const machine = new ActionButtonMachine();
+  machine.step(tick(0, { context: 'attack', actionDown: true, actionEdges: [edge('press', 0)] }));
+  machine.step(tick(6, { context: 'attack', actionDown: true }));
+  expect(machine.snapshot().status).toBe('pressed');
+  machine.step(tick(11, { context: 'attack', actionDown: true }));
+  expect(machine.snapshot().charge).toBe(0.5);
+  const impact = machine.step(
+    tick(15, { context: 'attack', actionDown: true, compatibleContact: true }),
+  );
+  expect(impact).toMatchObject({ gesture: 'hold', charge: 1, cause: 'contact' });
 });

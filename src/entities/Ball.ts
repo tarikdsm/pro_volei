@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BALL_RADIUS, COURT, TRAIL_MAX_POINTS } from '../core/constants';
+import { GRAVITY, BALL_RADIUS, COURT, TRAIL_MAX_POINTS } from '../core/constants';
 import { positionAt, timeToHeight, lerpAngle } from '../core/math3d';
 import { TrailBuffer } from './TrailBuffer';
 import type { MatchBallPort } from '../game/simulation/BallSimulationPort';
@@ -17,6 +17,7 @@ export class Ball implements MatchBallPort {
   private previousPos = new THREE.Vector3(0, 1, 0);
   private presentedPos = new THREE.Vector3(0, 1, 0);
   vel = new THREE.Vector3();
+  gravity = GRAVITY;
   inFlight = false;
   /** após o ponto, a bola quica no chão em vez de encerrar o rally */
   bouncy = false;
@@ -70,15 +71,18 @@ export class Ball implements MatchBallPort {
   }
 
   /** lança a bola com velocidade v0 a partir de p0 */
-  launch(p0: THREE.Vector3, v0: THREE.Vector3): void {
+  launch(p0: THREE.Vector3, v0: THREE.Vector3, gravity = GRAVITY): void {
+    this.gravity = gravity;
     this.pos.copy(p0);
     this.vel.copy(v0);
     this.inFlight = true;
     this.bouncy = false;
-    this.spin.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(8);
+    // Eixo de rotação transversal à trajetória. A cortada com topspin gira para a frente.
+    this.spin.set(v0.z, 0.08 * v0.x, -v0.x).multiplyScalar(gravity < GRAVITY ? 1.9 : 0.52);
   }
 
   hold(p: THREE.Vector3): void {
+    this.gravity = GRAVITY;
     this.inFlight = false;
     this.pos.copy(p);
     this.vel.set(0, 0, 0);
@@ -153,21 +157,21 @@ export class Ball implements MatchBallPort {
 
   /** ponto e tempo previstos de queda ao nível do chão (analítico) */
   predictLanding(): { point: THREE.Vector3; time: number } {
-    const t = timeToHeight(this.pos, this.vel, BALL_RADIUS);
+    const t = timeToHeight(this.pos, this.vel, BALL_RADIUS, this.gravity);
     const point = new THREE.Vector3();
     if (t < 0) return { point: point.copy(this.pos).setY(0), time: 0 };
-    positionAt(this.pos, this.vel, t, point);
+    positionAt(this.pos, this.vel, t, point, this.gravity);
     point.y = 0;
     return { point, time: t };
   }
 
   /** tempo até descer à altura h (para agendar contatos) */
   timeToDescend(h: number): number {
-    return timeToHeight(this.pos, this.vel, h);
+    return timeToHeight(this.pos, this.vel, h, this.gravity);
   }
 
   posAt(t: number, out: THREE.Vector3): THREE.Vector3 {
-    return positionAt(this.pos, this.vel, t, out);
+    return positionAt(this.pos, this.vel, t, out, this.gravity);
   }
 }
 

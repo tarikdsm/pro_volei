@@ -102,6 +102,7 @@ function makeCtx() {
     rally: new RallyState(),
     hooks: {
       banner: noop,
+      slowMo: noop,
       hint: noop,
       serveMeter: (v: boolean, val?: number) => {
         serveMeterCalls.push([v, val]);
@@ -734,8 +735,7 @@ describe('HumanController — transições de modo (T4)', () => {
     const hc = new HumanController();
     const { ctx } = makeCtx();
     const { athlete } = makeAthlete(0, 0);
-    const plan = { kind: 'spike', athlete, done: false } as unknown as TouchPlan;
-    hc.onAssigned(ctx, plan);
+    assignPlan(hc, ctx, athlete, 'spike', 32);
     expect(hc.mode).toBe('attack');
     expect(hc.isControlling).toBe(true);
   });
@@ -778,4 +778,37 @@ describe('HumanController — transições de modo (T4)', () => {
     hc.idle(ctx);
     expect(hc.mode).toBe('block'); // idle só ocioso quem não está no bloqueio
   });
+});
+
+it('direcional dentro do alcance planta os pés e pode trocar a destinatária até o contato', () => {
+  const hc = new HumanController(false);
+  const { ctx } = makeCtx();
+  const passer = makeAthlete(-5, 0, 1);
+  const left = makeAthlete(-2, -3, 2).athlete;
+  const right = makeAthlete(-2, 3, 3).athlete;
+  const plan = assignPlan(hc, ctx, passer.athlete, 'pass', 10, 0.4);
+  plan.point.set(-5, 1.05, 0);
+  ctx.teamOf = () => makeRoster([passer.athlete, left, right]);
+  hc.update(1 / 60, makeFrame({ tick: 1, axis: { x: 0, z: -1 } }), ctx);
+  expect(plan.recipient).toBe(left);
+  hc.update(1 / 60, makeFrame({ tick: 2, axis: { x: 1, z: 1 } }), ctx);
+  expect(plan.recipient).toBe(right);
+  hc.update(1 / 60, makeFrame({ tick: 3 }), ctx);
+  expect(plan.recipient).toBe(right);
+  expect(passer.moveToCalls.at(-1)).toEqual([-5, 0]);
+});
+it('câmera lenta entra uma vez antes da batida e a mira continua respondendo', () => {
+  const hc = new HumanController(false);
+  const { ctx } = makeCtx();
+  const slow: number[][] = [];
+  ctx.hooks.slowMo = (scale, duration) => slow.push([scale, duration]);
+  const plan = assignPlan(hc, ctx, makeAthlete(-2, 0, 1).athlete, 'spike', 12, 0.5);
+  hc.update(1 / 60, makeFrame({ tick: 1 }), ctx);
+  expect(slow).toHaveLength(0);
+  plan.contactIn = 0.35;
+  const z = hc.aim.z;
+  for (let i = 2; i <= 8; i++) hc.update(1 / 60, makeFrame({ tick: i, axis: { x: 0, z: 1 } }), ctx);
+  expect(slow).toHaveLength(1);
+  expect(slow[0][0] * slow[0][1]).toBeCloseTo(0.35);
+  expect(hc.aim.z).toBeGreaterThan(z + 1);
 });

@@ -107,7 +107,7 @@ describe('ActionControl', () => {
       lockedIllegal: false,
     });
 
-    const intent = control.step(frame(27, undefined, true), {
+    const intent = control.step(frame(11, undefined, true), {
       token: 11,
       context: 'attack',
       contactInTicks: 0,

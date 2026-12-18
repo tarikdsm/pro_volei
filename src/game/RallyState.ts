@@ -15,6 +15,7 @@ export interface TouchPlan {
   isHuman: boolean;
   tacticalRevision?: number;
   serveOutcomeToken: ServeOutcomeToken | null;
+  recipient?: Athlete; // colega indicada até o contato, restrita a este plano
   jumpScheduledIn?: number; // p/ ataque IA
   done: boolean;
 }

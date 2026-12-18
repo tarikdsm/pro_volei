@@ -417,3 +417,30 @@ export const CROWD = {
   density: 1, // fração de assentos ocupados no desktop
   densityLow: 0.55, // fração de assentos ocupados no celular
 };
+
+/** Leituras do direcional durante uma jogada, em metros e segundos simulados. */
+export const DIRECT_PLAY = {
+  direction: 0.35,
+  minAlignment: 0.12,
+  stickiness: 0.065,
+  distanceWeight: 0.014,
+  passWindow: 0.5,
+  platformRadius: 1.05,
+  serveAimRate: 5,
+  spikeAimRate: 15,
+  focusSeconds: 0.39,
+  focusScale: 0.34,
+  jumpLead: 0.32,
+  blockLead: 0.24,
+  contactOffset: 0.43,
+  attackTapTicks: 7,
+  attackChargeTicks: 8,
+  topspin: 5.8,
+  powerSpeed: [15, 24],
+  placedSpeed: [11, 16],
+  flightTime: [0.28, 0.85],
+  tipApex: 0.65,
+  shotDispersion: 1.65,
+  impactScale: 0.22,
+  impactSeconds: 0.14,
+} as const;

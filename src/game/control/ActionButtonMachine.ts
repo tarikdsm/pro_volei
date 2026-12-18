@@ -1,4 +1,4 @@
-import { ACTION_BUTTON } from '../../core/constants';
+import { ACTION_BUTTON, DIRECT_PLAY } from '../../core/constants';
 import type { ActionEdge, InputCancellation, InputCancelReason } from '../../core/input/InputFrame';
 import type {
   ActionContext,
@@ -86,7 +86,7 @@ export class ActionButtonMachine {
         if (this.bufferedGesture) {
           return this.commit(input, this.bufferedGesture, this.bufferedCharge, 'buffer');
         }
-        const gesture = age < ACTION_BUTTON.tapTicks ? 'tap' : 'hold';
+        const gesture = age < this.tapTicks ? 'tap' : 'hold';
         return this.commit(input, gesture, this.chargeAt(age), 'buffer');
       }
     } else {
@@ -172,7 +172,7 @@ export class ActionButtonMachine {
     if (this.consumed || this.pressedTick === null) return null;
 
     const age = this.pressAge(input.simulationTick);
-    const gesture = age < ACTION_BUTTON.tapTicks ? 'tap' : 'hold';
+    const gesture = age < this.tapTicks ? 'tap' : 'hold';
     const charge = this.chargeAt(age);
 
     if (this.status === 'buffered' && !input.legal) {
@@ -190,7 +190,7 @@ export class ActionButtonMachine {
     if (this.status === 'buffered') return;
 
     const age = this.pressAge(simulationTick);
-    if (age < ACTION_BUTTON.tapTicks) {
+    if (age < this.tapTicks) {
       this.status = 'pressed';
       this.charge = 0;
       return;
@@ -200,8 +200,14 @@ export class ActionButtonMachine {
     this.charge = this.chargeAt(age);
   }
 
+  private get tapTicks(): number {
+    return this.context === 'attack' ? DIRECT_PLAY.attackTapTicks : ACTION_BUTTON.tapTicks;
+  }
+
   private chargeAt(age: number): number {
-    return clampCharge((age - ACTION_BUTTON.tapTicks) / ACTION_BUTTON.fullChargeTicks);
+    const ticks =
+      this.context === 'attack' ? DIRECT_PLAY.attackChargeTicks : ACTION_BUTTON.fullChargeTicks;
+    return clampCharge((age - this.tapTicks) / ticks);
   }
 
   private commit(

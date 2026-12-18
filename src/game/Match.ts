@@ -4,6 +4,7 @@ import { Team, Athlete, type TeamFactory } from './Team';
 import { camModeForTouch } from './camera/CameraMode';
 import {
   CONTACT,
+  DIRECT_PLAY,
   PLAYER,
   BALL_RADIUS,
   TeamSide,
@@ -494,7 +495,7 @@ export class Match {
     // rotas táticas; recepção fica nas setas + assistência limitada do AutoSelector.
     if (isHuman) {
       if (nextKind === 'spike') {
-        const backoff = sideSign(landSide) * 0.85;
+        const backoff = sideSign(landSide) * DIRECT_PLAY.contactOffset;
         const ownedPlan = this.rally.plan;
         const ownedRevision = ownedPlan.tacticalRevision ?? 0;
         this.after(0, () => {
@@ -504,7 +505,7 @@ export class Match {
             (ownedPlan.tacticalRevision ?? 0) !== ownedRevision
           )
             return;
-          athlete.moveTo(cPoint.x + backoff * 0.9, cPoint.z);
+          athlete.moveTo(cPoint.x + backoff, cPoint.z);
         });
       } else if (nextKind === 'set') {
         athlete.moveTo(cPoint.x, cPoint.z);
@@ -553,7 +554,7 @@ export class Match {
     this.rally.netEventIn = null;
     this.rally.outAntennaIn = null;
     this.rally.netEventPoint = null;
-    const crossing = computeNetCrossing(this.ball.pos, this.ball.vel);
+    const crossing = computeNetCrossing(this.ball.pos, this.ball.vel, this.ball.gravity);
     if (crossing.kind === 'net') {
       this.rally.netEventIn = crossing.t;
       this.rally.netEventPoint = netTouchPoint(crossing);

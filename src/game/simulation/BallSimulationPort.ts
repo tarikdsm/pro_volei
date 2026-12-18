@@ -4,11 +4,12 @@ import type * as THREE from 'three';
 export interface BallSimulationPort {
   readonly pos: THREE.Vector3;
   readonly vel: THREE.Vector3;
+  readonly gravity?: number;
   inFlight: boolean;
   bouncy: boolean;
 
   hold(position: THREE.Vector3): void;
-  launch(position: THREE.Vector3, velocity: THREE.Vector3): void;
+  launch(position: THREE.Vector3, velocity: THREE.Vector3, gravity?: number): void;
   step(dt: number): void;
   predictLanding(): { point: THREE.Vector3; time: number };
   timeToDescend(height: number): number;

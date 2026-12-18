@@ -21,11 +21,11 @@ interface Vec3 {
  * - `cross`: passa limpo POR CIMA, dentro do corredor entre as antenas;
  * - `outAntenna`: cruza fora do corredor entre as antenas (falta de quem enviou).
  */
-export function computeNetCrossing(pos: Vec3, vel: Vec3): NetCrossing {
+export function computeNetCrossing(pos: Vec3, vel: Vec3, gravity = GRAVITY): NetCrossing {
   if (Math.abs(vel.x) < 0.01) return { kind: 'none' };
   const t = -pos.x / vel.x;
   if (t <= 0.005) return { kind: 'none' };
-  const y = pos.y + vel.y * t + 0.5 * GRAVITY * t * t;
+  const y = pos.y + vel.y * t + 0.5 * gravity * t * t;
   const z = pos.z + vel.z * t;
   // corredor legal de cruzamento: as antenas ficam nas linhas laterais (z = ±halfWidth).
   // Qualquer cruzamento acima do chão porém fora desse corredor é falta de "fora da antena".

@@ -6,6 +6,7 @@ import {
   CONTACT,
   COURT,
   GRAVITY,
+  DIRECT_PLAY,
   TeamSide,
   otherSide,
   sideSign,
@@ -32,11 +33,11 @@ export interface BlockCrossing {
  * `null` se não cruza a tempo: sem componente horizontal, cruzamento no passado
  * ou tarde demais (fora de {@link BLOCK}.window).
  */
-export function blockCrossing(pos: Vec3, vel: Vec3): BlockCrossing | null {
+export function blockCrossing(pos: Vec3, vel: Vec3, gravity = GRAVITY): BlockCrossing | null {
   if (Math.abs(vel.x) < 0.01) return null;
   const t = -pos.x / vel.x;
   if (t <= 0 || t > BLOCK.window) return null;
-  const y = pos.y + vel.y * t + 0.5 * GRAVITY * t * t;
+  const y = pos.y + vel.y * t + 0.5 * gravity * t * t;
   const z = pos.z + vel.z * t;
   return { t, y, z };
 }
@@ -48,8 +49,8 @@ export function blockCrossing(pos: Vec3, vel: Vec3): BlockCrossing | null {
  * `computeNetCrossing` (t <= 0.005 → none) têm limiares de borda ligeiramente diferentes;
  * em cruzamentos quase imediatos podem divergir por poucos ms, sem impacto prático.
  */
-export function isBlockable(pos: Vec3, vel: Vec3): boolean {
-  return computeNetCrossing(pos, vel).kind === 'cross';
+export function isBlockable(pos: Vec3, vel: Vec3, gravity = GRAVITY): boolean {
+  return computeNetCrossing(pos, vel, gravity).kind === 'cross';
 }
 
 /** O bloqueador (posição na rede + altura do pulo) alcança a bola no cruzamento? */
@@ -107,7 +108,11 @@ export function prepareBlock(
     for (const blocker of [primary, assist].filter((athlete) => athlete !== null)) {
       ctx.rally.blockers.push({
         athlete: blocker,
-        jumpIn: contactIn + ctx.random.ai.range(BLOCK.jumpDelayRange[0], BLOCK.jumpDelayRange[1]),
+        // Diante de uma atacante humana, o salto precisa ser legível antes do golpe.
+        jumpIn:
+          contactIn -
+          (ctx.isHumanSide(otherSide(side)) ? DIRECT_PLAY.blockLead : 0) +
+          ctx.random.ai.range(BLOCK.jumpDelayRange[0], BLOCK.jumpDelayRange[1]),
         jumped: false,
       });
     }
@@ -118,10 +123,10 @@ export function prepareBlock(
 export function resolveBlock(ctx: MechanicsCtx, attackSide: TeamSide): void {
   const defSide = otherSide(attackSide);
   const outcomeToken = ctx.rally.plan?.serveOutcomeToken ?? null;
-  const cross = blockCrossing(ctx.ball.pos, ctx.ball.vel);
+  const cross = blockCrossing(ctx.ball.pos, ctx.ball.vel, ctx.ball.gravity);
   if (!cross) return;
   // bola cruza abaixo da fita → deixa o evento de rede resolver como falta, sem bloqueio
-  if (!isBlockable(ctx.ball.pos, ctx.ball.vel)) return;
+  if (!isBlockable(ctx.ball.pos, ctx.ball.vel, ctx.ball.gravity)) return;
 
   // candidatos: bloqueadores da linha de frente que estarão no ar
   const team = ctx.teamOf(defSide);

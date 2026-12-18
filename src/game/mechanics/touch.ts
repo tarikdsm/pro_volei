@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import {
   CONTACT,
   ATTACK_ZONES,
+  DIRECT_PLAY,
   STRATEGIC_OFFENSE_REALIZATION,
   TeamSide,
   otherSide,
@@ -12,6 +13,7 @@ import {
 import { ballisticArc, ballisticDrive, clamp, lerp } from '../../core/math3d';
 import { TouchPlan } from '../RallyState';
 import type { ActionIntent } from '../control/ActionIntent';
+import { attackFlight } from './attackFlight';
 import { resolveBlock } from './block';
 import type { MechanicsCtx } from './context';
 import type { CpuTouchExecution } from '../strategy/StrategicTouchExecution';
@@ -78,7 +80,14 @@ function doPass(ctx: MechanicsCtx, plan: TouchPlan, q: number, intent?: ActionIn
   ctx.hooks.effects.burst(plan.point, 0xfff2b0, 8, 2);
 
   const team = ctx.teamOf(side);
-  const sp = team.setterSpot();
+  const recipient =
+    plan.isHuman &&
+    plan.recipient &&
+    plan.recipient !== athlete &&
+    team.athletes.includes(plan.recipient)
+      ? plan.recipient
+      : undefined;
+  const sp = recipient?.pos ?? team.setterSpot();
   let target: THREE.Vector3;
   if (q < 0.15) {
     // escorregou: bola explode em direção imprevisível (pode sair, voltar, tudo)
@@ -98,7 +107,7 @@ function doPass(ctx: MechanicsCtx, plan: TouchPlan, q: number, intent?: ActionIn
       CONTACT.set,
       clamp(sp.z + ctx.random.contact.range(-noise, noise), -4, 4),
     );
-    if (intent) {
+    if (intent && !recipient) {
       target.x = clamp(
         target.x + intent.direction.x * 1.2,
         side === TeamSide.HOME ? -8.5 : 0.6,
@@ -118,7 +127,7 @@ function doPass(ctx: MechanicsCtx, plan: TouchPlan, q: number, intent?: ActionIn
   }
 
   // designa levantador para o próximo toque
-  ctx.rally.setterHold = team.nearestTo(sp.x, sp.z, athlete);
+  ctx.rally.setterHold = recipient ?? team.nearestTo(sp.x, sp.z, athlete);
   ctx.rally.plannedAttacker = null;
 
   // passe horrível vira bola de graça pro outro lado às vezes
@@ -143,7 +152,7 @@ function doSet(
   ctx.hooks.audio.hitSoft();
 
   const team = ctx.teamOf(side);
-  // zona de ataque: humano escolheu com A/W/D; IA escolhe aleatória
+  // A CPU realiza a decisão tática já comprometida.
   if (!plan.isHuman && cpuExecution) {
     const noiseX = ctx.random.contact.range(-1, 1);
     const noiseZ = ctx.random.contact.range(-1, 1);
@@ -188,7 +197,13 @@ function doSet(
 
   const zoneIdx = plan.isHuman ? ctx.chosenZone : ctx.random.ai.pick([0, 1, 2]);
   const zoneZ = side === TeamSide.HOME ? ATTACK_ZONES[zoneIdx] : -ATTACK_ZONES[zoneIdx];
-  const attacker = team.nearestFrontRowTo(zoneZ, athlete);
+  const attacker =
+    plan.isHuman &&
+    plan.recipient &&
+    plan.recipient !== athlete &&
+    team.frontRow().includes(plan.recipient)
+      ? plan.recipient
+      : team.nearestFrontRowTo(zoneZ, athlete);
   ctx.rally.plannedAttacker = attacker;
   ctx.rally.setterHold = null;
 
@@ -223,7 +238,8 @@ function doSpike(
   ctx.hooks.audio.hitHard();
   ctx.hooks.camera.kickFov(9);
   ctx.hooks.camera.addShake(0.5);
-  ctx.hooks.slowMo(0.35, 0.4);
+  if (plan.isHuman) ctx.hooks.slowMo(DIRECT_PLAY.impactScale, DIRECT_PLAY.impactSeconds);
+  else ctx.hooks.slowMo(0.35, 0.4);
   ctx.hooks.effects.burst(plan.point, 0xffcf6b, 16, 5);
 
   const enemy = otherSide(side);
@@ -275,17 +291,28 @@ function doSpike(
     target = ctx.random.ai.pick(spots);
   } else {
     // humano: mira + erro pela qualidade do pulo
-    const err = (1 - q) * 2.4;
+    const err = (1 - q) * DIRECT_PLAY.shotDispersion;
     target = new THREE.Vector3(
-      ctx.aim.x + (intent?.direction.x ?? 0) * 1.1 + ctx.random.contact.range(-err, err),
+      ctx.aim.x + ctx.random.contact.range(-err, err),
       0,
-      ctx.aim.z + (intent?.direction.z ?? 0) * 1.4 + ctx.random.contact.range(-err, err),
+      ctx.aim.z + ctx.random.contact.range(-err, err),
     );
   }
 
   const dist = Math.hypot(target.x - plan.point.x, target.z - plan.point.z);
   let v0: THREE.Vector3;
-  if (isAI && cpuExecution && strategicNetMiss) {
+  let gravity: number | undefined;
+  if (!isAI) {
+    const flight = attackFlight(
+      plan.point,
+      target,
+      intent ?? { technique: 'placed-shot', power: q, precision: q },
+      q,
+    );
+    v0 = flight.v0;
+    gravity = flight.gravity;
+    target = flight.target;
+  } else if (cpuExecution && strategicNetMiss) {
     const time = clamp(dist / 16, 0.18, 0.45);
     v0 = ballisticDrive(plan.point.clone(), target, time).v0;
   } else if (isAI && cpuExecution?.execution.family === 'tip') {
@@ -295,19 +322,11 @@ function doSpike(
     const speed = lerp(speedRange[0], speedRange[1], clamp(q, 0, 1));
     const time = clamp(dist / speed, 0.3, 0.9);
     v0 = ballisticDrive(plan.point.clone(), target, time).v0;
-  } else if (!isAI && intent?.technique === 'tip') {
-    v0 = ballisticArc(plan.point.clone(), target, 0.65).v0;
   } else {
-    const speed =
-      !isAI && intent?.technique === 'power-spike'
-        ? lerp(15, 23, intent.power)
-        : !isAI && intent?.technique === 'placed-shot'
-          ? lerp(11, 16, intent.precision)
-          : lerp(11, 20, q);
-    const time = clamp(dist / speed, 0.34, 0.85);
-    v0 = ballisticDrive(plan.point.clone(), target, time).v0;
+    const speed = lerp(11, 20, q);
+    v0 = ballisticDrive(plan.point.clone(), target, clamp(dist / speed, 0.34, 0.85)).v0;
   }
-  ctx.ball.launch(plan.point.clone(), v0);
+  ctx.ball.launch(plan.point.clone(), v0, gravity);
   emitContact(ctx, plan, 'spike', q, target);
   ctx.hooks.effects.showAim(null);
 

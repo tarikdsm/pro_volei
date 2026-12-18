@@ -1,7 +1,14 @@
 // Controle humano: adapta a gramática única do botão aos contextos da partida e preserva
 // AutoSelector, mira e movimento sem conhecer DOM, teclado concreto ou câmera.
 import * as THREE from 'three';
-import { CONTACT, PLAYER, SERVE_TUNING, TeamSide } from '../../core/constants';
+import {
+  CONTACT,
+  DIRECT_PLAY,
+  ATTACK_ZONES,
+  PLAYER,
+  SERVE_TUNING,
+  TeamSide,
+} from '../../core/constants';
 import type { InputCancelReason } from '../../core/input/InputFrame';
 import { clamp, lerp } from '../../core/math3d';
 import type { TouchPlan } from '../RallyState';
@@ -15,6 +22,7 @@ import {
 } from './ActionControl';
 import type { ActionContext, ActionIntent } from './ActionIntent';
 import type { ControlFrame } from './ControlFrame';
+import { directionalRecipient, attackLane } from './directionalPass';
 import { courtDirection } from './courtDirection';
 import { HumanAutoControl } from './HumanAutoControl';
 import { humanContactQuality } from './timing';
@@ -63,6 +71,7 @@ export class HumanController {
   private feedbackTiming: TimingEvaluation | null = null;
   private timingToleranceScale = 1;
   private lastFeedbackKey: string | null = null;
+  private focusedToken: number | null = null;
   private jumpedToken: number | null = null;
   private pendingBlockCommit: Readonly<HumanBlockCommitted> | null = null;
 
@@ -152,7 +161,7 @@ export class HumanController {
     this.ctl = 'serve';
     this.setControlled(server);
     this.aim.set(ctx.random.control.range(4, 6.5), 0, ctx.random.control.range(-2, 2));
-    ctx.hooks.hint('Toque para saque flutuante · segure para saque potente · setas miram');
+    ctx.hooks.hint('Mire e segure para sacar · solte no verde');
     ctx.hooks.serveMeter(true, 0);
   }
 
@@ -165,18 +174,20 @@ export class HumanController {
     const context = contextForPlan(plan);
     this.bindAction(plan.planId, context);
 
+    ctx.hooks.effects.showLanding(null);
+    ctx.hooks.effects.showAim(null);
     if (context === 'attack') {
       this.ctl = 'attack';
       this.setControlled(plan.athlete);
-      this.aim.set(ctx.random.control.range(4.5, 6.5), 0, ctx.random.control.range(-2.5, 2.5));
-      ctx.hooks.hint('Toque para largada · segure para cortada potente · setas miram');
+      this.aim.set(5.8, 0, plan.point.z * 0.55);
+      ctx.hooks.hint('Segure para cortar · mire no ar');
       return;
     }
 
     if (context === 'set') {
       this.ctl = 'set';
       this.setControlled(plan.athlete);
-      ctx.hooks.hint('Toque para bola alta · segure para tempo rápido · setas escolhem');
+      ctx.hooks.hint('Escolha a atacante com ← ↑ →');
       ctx.hooks.zoneHint(this.chosenZone);
       return;
     }
@@ -188,7 +199,7 @@ export class HumanController {
     ctx.hooks.hint(
       context === 'freeball'
         ? 'Toque para salvar · segure para alcançar mais longe'
-        : 'Toque para manchete · segure para mergulho de emergência',
+        : 'Vá até a bola · aponte o passe',
     );
     ctx.hooks.effects.showLanding(plan.point);
   }
@@ -200,7 +211,7 @@ export class HumanController {
     this.ctl = 'block';
     this.pendingBlockCommit = null;
     this.setControlled(this.autoControl.beginBlock(ctx, blocker));
-    ctx.hooks.hint('Toque para bloqueio rápido · segure para penetrar');
+    ctx.hooks.hint('Deslize na rede · segure para bloquear');
   }
 
   idle(ctx: MechanicsCtx): void {
@@ -239,7 +250,9 @@ export class HumanController {
     const intent = this.contactQualityIntent();
     if (!intent || intent.context !== 'attack') return 0.4;
     return clamp(
-      0.2 + intent.power * 0.6 + intent.precision * (this.resolvedTiming?.quality ?? 0) * 0.2,
+      0.15 +
+        (intent.gesture === 'hold' ? intent.power : intent.precision) * 0.4 +
+        (this.resolvedTiming?.quality ?? 0) * 0.45,
       0,
       1,
     );
@@ -302,7 +315,18 @@ export class HumanController {
         ((after.status === 'pressed' || after.status === 'charging') &&
           before.status !== 'pressed' &&
           before.status !== 'charging');
-      if (actionStarted) this.startJump(request.token, request.context);
+      if (request.context === 'attack') {
+        // Aceita a preparação um pouco antes da impulsão. O ápice continua dependente do timing.
+        if (
+          (actionStarted ||
+            after.status === 'pressed' ||
+            after.status === 'charging' ||
+            after.status === 'committed') &&
+          request.contactInTicks <= Math.round(DIRECT_PLAY.jumpLead * FIXED_HZ)
+        ) {
+          this.startJump(request.token, 'attack');
+        }
+      } else if (actionStarted) this.startJump(request.token, request.context);
     }
 
     if (request.context === 'serve') {
@@ -547,8 +571,27 @@ export class HumanController {
       plan &&
       !plan.done
     ) {
-      const route = this.autoControl.receiveRoute(axis, plan, this.controlled);
-      this.controlled.moveTo(route.x, route.z);
+      const { pos } = this.controlled;
+      const near =
+        Math.hypot(pos.x - plan.point.x, pos.z - plan.point.z) <= DIRECT_PLAY.platformRadius;
+      if (
+        near &&
+        plan.contactIn <= DIRECT_PLAY.passWindow &&
+        this.ctl === 'receive' &&
+        ctx.rally.touchesOf(TeamSide.HOME) < 2
+      ) {
+        // Pés plantados: só agora o direcional serve ao passe, sem arrastar a receptora.
+        this.controlled.moveTo(pos.x, pos.z);
+        plan.recipient = directionalRecipient(
+          ctx.teamOf(TeamSide.HOME).athletes,
+          this.controlled,
+          axis,
+          plan.recipient,
+        );
+      } else {
+        const route = this.autoControl.receiveRoute(axis, plan, this.controlled);
+        this.controlled.moveTo(route.x, route.z);
+      }
     }
 
     if (
@@ -557,17 +600,17 @@ export class HumanController {
       plan.side === TeamSide.HOME &&
       !plan.done
     ) {
-      const selectedZone = target
-        ? target.z < -1.5
-          ? 0
-          : target.z > 1.5
-            ? 2
-            : 1
-        : axis.z < -0.35
-          ? 0
-          : axis.z > 0.35
-            ? 2
-            : this.chosenZone;
+      const selectedZone = attackLane(axis, this.chosenZone, target);
+      if (this.ctl === 'set') {
+        const front = ctx
+          .teamOf(TeamSide.HOME)
+          .frontRow()
+          .filter((a) => a !== this.controlled);
+        const lane = ATTACK_ZONES[selectedZone];
+        plan.recipient = front.sort(
+          (a, b) => Math.abs(a.pos.z - lane) - Math.abs(b.pos.z - lane) || a.index - b.index,
+        )[0];
+      }
       if (selectedZone !== this.chosenZone) {
         this.chosenZone = selectedZone;
         ctx.hooks.zoneHint(selectedZone);
@@ -575,12 +618,28 @@ export class HumanController {
     }
 
     if (this.ctl === 'serve' && this.controlled) {
-      this.aim.x = clamp(target?.x ?? this.aim.x + axis.x * dt * 5, 1.2, 8.6);
-      this.aim.z = clamp(target?.z ?? this.aim.z + axis.z * dt * 5, -4.2, 4.2);
+      this.aim.x = clamp(
+        target?.x ?? this.aim.x + axis.x * dt * DIRECT_PLAY.serveAimRate,
+        1.2,
+        8.6,
+      );
+      this.aim.z = clamp(
+        target?.z ?? this.aim.z + axis.z * dt * DIRECT_PLAY.serveAimRate,
+        -4.2,
+        4.2,
+      );
       ctx.hooks.effects.showAim(this.aim);
     } else if (this.ctl === 'attack' && this.controlled && plan && !plan.done) {
-      this.aim.x = clamp(target?.x ?? this.aim.x + axis.x * dt * 6, 1, 8.6);
-      this.aim.z = clamp(target?.z ?? this.aim.z + axis.z * dt * 6, -4.2, 4.2);
+      if (plan.contactIn <= DIRECT_PLAY.focusSeconds && this.focusedToken !== plan.planId) {
+        this.focusedToken = plan.planId;
+        ctx.hooks.slowMo(DIRECT_PLAY.focusScale, plan.contactIn / DIRECT_PLAY.focusScale);
+      }
+      this.aim.x = clamp(target?.x ?? this.aim.x + axis.x * dt * DIRECT_PLAY.spikeAimRate, 1, 8.6);
+      this.aim.z = clamp(
+        target?.z ?? this.aim.z + axis.z * dt * DIRECT_PLAY.spikeAimRate,
+        -4.2,
+        4.2,
+      );
       ctx.hooks.effects.showAim(this.aim);
     } else if (this.ctl === 'block' && this.controlled && plan) {
       const route = this.autoControl.blockRoute(axis, plan, this.controlled);

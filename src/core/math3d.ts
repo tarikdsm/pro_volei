@@ -24,10 +24,11 @@ export function ballisticDrive(
   p0: THREE.Vector3,
   target: THREE.Vector3,
   time: number,
+  gravity = GRAVITY,
 ): { v0: THREE.Vector3; time: number } {
   const v0 = new THREE.Vector3(
     (target.x - p0.x) / time,
-    (target.y - p0.y) / time - 0.5 * GRAVITY * time,
+    (target.y - p0.y) / time - 0.5 * gravity * time,
     (target.z - p0.z) / time,
   );
   return { v0, time };
@@ -55,9 +56,14 @@ export function serveDrive(
 }
 
 // Tempo até a bola (pos, vel) descer à altura h. Retorna -1 se nunca atinge.
-export function timeToHeight(pos: THREE.Vector3, vel: THREE.Vector3, h: number): number {
+export function timeToHeight(
+  pos: THREE.Vector3,
+  vel: THREE.Vector3,
+  h: number,
+  gravity = GRAVITY,
+): number {
   // pos.y + vel.y*t + 0.5*g*t^2 = h  →  0.5*g*t^2 + vel.y*t + (pos.y - h) = 0
-  const a = 0.5 * GRAVITY;
+  const a = 0.5 * gravity;
   const b = vel.y;
   const c = pos.y - h;
   const disc = b * b - 4 * a * c;
@@ -73,8 +79,9 @@ export function positionAt(
   vel: THREE.Vector3,
   t: number,
   out: THREE.Vector3,
+  gravity = GRAVITY,
 ): THREE.Vector3 {
-  out.set(pos.x + vel.x * t, pos.y + vel.y * t + 0.5 * GRAVITY * t * t, pos.z + vel.z * t);
+  out.set(pos.x + vel.x * t, pos.y + vel.y * t + 0.5 * gravity * t * t, pos.z + vel.z * t);
   return out;
 }
 
@@ -83,11 +90,16 @@ export function positionAt(
 // de atualizar vel.y — assim o passo-a-passo coincide com positionAt para qualquer dt
 // (após N passos, y_N = y0 + v0·T + ½·g·T², erro zero). Substitui o antigo Euler
 // semi-implícito, que atualizava vel.y primeiro e deixava a bola mais baixa que o arco previsto.
-export function integrateBallistic(pos: THREE.Vector3, vel: THREE.Vector3, dt: number): void {
+export function integrateBallistic(
+  pos: THREE.Vector3,
+  vel: THREE.Vector3,
+  dt: number,
+  gravity = GRAVITY,
+): void {
   pos.x += vel.x * dt;
-  pos.y += vel.y * dt + 0.5 * GRAVITY * dt * dt;
+  pos.y += vel.y * dt + 0.5 * gravity * dt * dt;
   pos.z += vel.z * dt;
-  vel.y += GRAVITY * dt;
+  vel.y += gravity * dt;
 }
 
 export function clamp(v: number, min: number, max: number): number {
